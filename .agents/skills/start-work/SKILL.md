@@ -6,8 +6,10 @@ description: >-
   automatically fast-forwarding (git pull --ff-only) the project repo when the working
   tree is clean and strictly behind origin (never force-merging or rebasing), then reading
   the up-to-date project blueprint/handoff/rubric/spec files and Google Drive Obsidian
-  Vault project cockpit, reporting structured progress (separating Failed, Blocked, and
-  Unverified items), and waiting for user direction.
+  Vault project cockpit, listing cross-agent task cards (docs/agent-tasks/, with
+  deterministic write-scope overlap checks via check_scope.py and claim-only-with-consent),
+  reporting structured progress (separating Failed, Blocked, and Unverified items), and
+  waiting for user direction.
   Use this skill when the user says 「開工」, 「專案繼續」, 「我來了」, 「上次做到哪」,
   「我們繼續」, or 「接下來」. Don't use for initializing a brand-new project
   (use init-project), wrapping up and pushing work (use end-work), or deep weekly rule
@@ -53,6 +55,16 @@ description: >-
 > [!IMPORTANT]
 > **安全防呆禁令**：僅在工作樹乾淨且純粹落後遠端時才自動執行 `git pull --ff-only`；若本地有未提交變更、與遠端分歧（同時領先與落後）或 `--ff-only` 失敗，**嚴禁自動執行 `git merge`、`git rebase`、`git reset` 或 `chezmoi update`**，必須在摘要中醒目標示待拉取的 commit 與風險，等待使用者確認處理方式。
 
+### 1.5 盤點跨 Agent 任務單（專案有 `docs/agent-tasks/` 才做；沒有就整段略過）
+- **工具**：專案有 `scripts/check_scope.py` 用專案版；否則用同層技能 `../11-workspace/scripts/check_scope.py`（路徑以本技能資料夾為基準）。協定全文：`../11-workspace/references/agent-tasks-protocol.md`。結束碼 `0` 通過、`1` 交集、`2` 沒查成——**`2` 不得當成「沒有任務單」**。
+1. 拉取遠端後執行 `python <check_scope> --list`：
+   - Exit `0`：把 `[任務單]` 行原樣放進摘要。
+   - Exit `1`：兩張 `claimed` 單範圍交集 → 醒目標示，`claimed_at` 較晚的那張不得開工；不改別人的單，請使用者或派單者裁決。
+   - Exit `2`：列出 `[環境錯誤]` 行，請派單者修正任務單格式。
+2. **自己是 `assignee` 且 `status: open`**：先問使用者要不要認領，**不自動認領**。認領只改該單 `status: claimed`、`claimed_at`（ISO 時間）與 `handoff.md`「📬 指派中任務」本單那一行；改完再跑一次 `--list`，回 `1` 就改回 `open` 並回報。
+3. **別人 `claimed` 的單**：本次把它的 `write_scope` 當唯讀；同一工作樹有別人的 `claimed` 單、而本次要改程式碼時，建議改用 `git worktree`（各自分支）。
+4. **自己派出、已 `done` 的單**：列入建議下一步「驗收 `<task_id>`」（流程見 `end-work` 第 1 步第 4 項）。
+
 ### 2. 讀取最新版專案脈絡與 Obsidian 專案駕駛艙（控制 Context 預算）
 1. **專案根目錄核心檔（跨 Claude Code / AntiGravity / Codex / OpenCode 互通）**：
    - 必讀：`handoff.md`（動態交接進度）與主規則檔（`ANTIGRAVITY.md` / `CLAUDE.md` / `AGENTS.md`，不區分大小寫；若上層目錄存在 `AGENTS.md` 亦一併讀取）。
@@ -85,9 +97,11 @@ description: >-
    - **❌ 失敗／待修（Agent 可修）**
    - **⏸️ 受阻／等外部條件（需人類或外部資源解鎖）**
    - **🧪 未驗證項目（尚未跑過檢核或測試）**
+   - **📬 任務單**（有 `docs/agent-tasks/` 時）：照抄 `[任務單]` 行與 `check_scope` 結果行
 4. **建議下一步方向（2～4 個編號具體選項）**
    - **優先序鎖定**：若 `❌ 失敗／待修` 非空，強制將修復該缺陷列為第 1 項；若無失敗項，優先排入當前環境可直接驗證的 `🧪 未驗證項目` 或主要里程碑。
+   - 自己有 `claimed` 任務單時列為第 1 項（`❌ 失敗／待修` 非空時排第 2）；有待自己驗收的 `done` 單也要列入。
 
 ### 4. 收尾檢核與等待確認
-- 輸出前自我確認：**未擅自修改任何專案程式碼、未在有未提交修改或分歧時強制合併、未未經確認執行 `chezmoi update`**。
+- 輸出前自我確認：**未擅自修改任何專案程式碼、未在有未提交修改或分歧時強制合併、未未經確認執行 `chezmoi update`、未未經使用者同意認領任務單**。
 - 明確詢問使用者：「**這次想從哪個方向開始？（若有需要補做同步或 `chezmoi update`，請一併告訴我）**」並停止動手直到使用者確認。

@@ -25,7 +25,7 @@ description: >-
 ## 觸發詞與邊界
 - **適用觸發**：`初始化專案`、`專案初始化`、`建新專案骨架`、`補齊專案骨架`、`補建專案駕駛艙`（既有專案若缺少 `handoff.md`、`workspace_doctor.py` 或駕駛艙亦適用；既有一律不覆蓋）
 - **不適用情境（負向邊界）**：
-  - 專案需求還沒想清楚 → 先跑 **`rdq`** 產出需求規格卡與驗收條件，再來初始化。
+  - 專案需求還沒想清楚 → 先跑 **`rdq`** 產出需求規格卡與驗收條件，再來初始化；全新專案還在點子階段 → 走 **`project-kickoff`**（第 ⑨ 步凍結後才交棒到本技能）。
   - 專案已建好，今天要接續開發 → 使用 **`start-work`**。
 
 ---
@@ -38,6 +38,7 @@ description: >-
   - Windows：`C:\Users\USER\Projects\<repo_name>`
 - 若目前目錄位於雲端同步資料夾（`CloudStorage`、`GoogleDrive`、`我的雲端硬碟`、`My Drive`、`OneDrive`、`Dropbox`、`iCloud`），**立即停手不可 `git init`**：說明雲端逐檔非原子同步會破壞 `.git`（殘留 `.lock`、遺失 ref、蓋壞 `index`），提議改建於上述本機路徑並等使用者確認。
 - Google Drive 僅放 Obsidian 駕駛艙、簡報交付物、**非私密大檔（模型權重／資料集／`.db`）**與私有設定備份；私密錄音／受試者資料／未去識別化個資亦嚴禁進任何同步資料夾。
+- **接手 `project-kickoff` 暫存資料夾**（`C:\Users\USER\Projects\<英文代號>` 或 `~/Projects/<英文代號>`，已有本機 Git 與凍結的 `specs/`）：**原地接手**，不搬家、不重新 `git init`、不改寫既有提交歷史；`specs/`、`rubric.md`、`research/`、`experiments/`、`docs/agent-tasks/` 與已裝的 Harness 一律不覆蓋，只補缺少的檔案。
 
 ### 1. 讀取全域設定並確認專案類型
 1. 讀取全域規則檔（`~/.gemini/GEMINI.md` / `~/.claude/CLAUDE.md` / `~/.agents/AGENTS.md`），確認：
@@ -67,6 +68,7 @@ description: >-
    - **`specs/需求.md`**（承接 `rdq` 規格卡與非目標排除項）
    - **`specs/規格.md`**（依八步 Step 4 順序保留：`1. Mermaid 流程圖` → `2. Mermaid 狀態機` → `3. 規格與資料契約` → `4. 紅隊挑錯紀錄`）
    - **`rubric.md`**（是非可判定驗收條件表：硬檢核＋軟檢核，明確禁用模糊形容詞）
+   - **`docs/agent-tasks/README.md`（`Full` 專案預設建立）**：複製 `../11-workspace/references/agent-tasks-protocol.md`，讓之後派單給 AntiGravity 等 Agent 時直接照協定寫任務單（已存在就不覆蓋）。
 4. **跨平台工作區健檢腳本 `scripts/workspace_doctor.py`**（純 Python 標準庫零依賴，檢查雲端路徑防呆、`.lock`、HEAD、敏感檔追蹤與唯讀遠端差異）。
 5. **Obsidian 專案駕駛艙（跨電腦優雅降級）**：
    1. **優先建於 Google Drive 跨機同步 Vault**（父目錄不存在則自動建立；既有檔案絕不覆蓋）：
@@ -112,7 +114,7 @@ python <antigravity-agent-setup>/scripts/init_project_harness.py --target <專�
 
 ### 4. 建立 `.gitignore`、執行 `git init` 與首次本地提交
 1. 建立或檢查 `.gitignore`（涵蓋 OS 暫存檔、`.env` / `.env.*` / `!.env.example` / `*.pem` / `*.key`、`*-firebase-adminsdk-*.json` / `*service*account*.json`、`CLAUDE.local.md`、Python `.venv/` / `__pycache__/`、Node `node_modules/` / `dist/`、日誌與暫存 `*.log` / `tmp/`、**實驗室大檔排除：`*.safetensors` / `*.gguf` / `*.pt` / `*.pth` / `*.onnx` / `*.db` / `*.sqlite` / `*.sqlite3` / `data/` / `models/`；非私密大檔改存 Google Drive 對應專案資料夾**）。
-2. 若尚無 `.git/`，執行 `git init -b main`（若有子目錄巢狀 `.git`，先詢問使用者是否整併）。
+2. 若尚無 `.git/`，執行 `git init -b main`（若有子目錄巢狀 `.git`，先詢問使用者是否整併）；已有 `.git/`（例如 `project-kickoff` 暫存資料夾）就沿用，不重新 init、不改寫歷史。
 3. 執行 `git status` 安全檢查（零機密檔、零個資），接著 `git add -A` 與 `git commit -m "初始化專案：建立藍圖、交接單、驗收表與工作區健檢"`。
 
 ### 5. 建立 GitHub 遠端私有倉庫並推送（需確認名稱與權限）

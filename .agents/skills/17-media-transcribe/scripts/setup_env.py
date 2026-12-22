@@ -113,7 +113,9 @@ def main(argv: list[str] | None = None) -> int:
             print("[錯誤] 建立 uv 虛擬環境失敗。", file=sys.stderr)
             return 1
 
-    packages = ["faster-whisper", "opencc-python-reimplemented"]
+    # faster-whisper 1.2.1 calls av.open(..., metadata_errors=...), which PyAV 19 removed
+    # (16.1.0 verified OK on 2026-12-15); keep av below 17 until faster-whisper drops it.
+    packages = ["faster-whisper", "av<17", "opencc-python-reimplemented"]
     if mode == "cuda":
         packages.extend(["nvidia-cublas-cu12", "nvidia-cudnn-cu12"])
 

@@ -3,7 +3,8 @@
 
 Checks rubric.md Hard Criteria H2-H6:
   - Default             : H2 (SKILL.md frontmatter, name==folder, non-empty description,
-                              <= 500 lines, valid local references/ and scripts/ refs)
+                              <= 500 lines, valid local references/ and scripts/ refs,
+                              valid sibling-skill refs like `../11-workspace/scripts/x.py`)
   - --check-sync        : H3 (SHA-256 hash parity across .agents/skills and all 5 global
                               skill sync directories, ignoring synced/.trash/__pycache__)
   - --check-global-rules: H4 (all 5 global rule files identical & each <= 200 lines)
@@ -39,6 +40,8 @@ IGNORE_FILE_NAMES = {".DS_Store", "Thumbs.db"}
 
 # Match backtick-wrapped references to local skill subfiles like `references/styles.md` or `scripts/build_pptx.py`
 LOCAL_REF_RE = re.compile(r"`((?:references|scripts)/[A-Za-z0-9_.\-/]+)`")
+# Match backtick-wrapped references into a sibling skill, e.g. `../11-workspace/scripts/check_scope.py`
+SIBLING_REF_RE = re.compile(r"`\.\./([a-z0-9][a-z0-9\-_]*)/((?:references|scripts)/[A-Za-z0-9_.\-/]+)`")
 README_SKILL_ROW_RE = re.compile(r"^\|\s*[^|]+\|\s*`([a-z0-9][a-z0-9\-_]*)`\s*\|", re.MULTILINE)
 
 SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
@@ -169,6 +172,16 @@ def check_skills_dir(skills_dir: Path) -> list[str]:
                     defects.append(
                         f"H2: {folder.name}/SKILL.md 引用了不存在的技能腳本：{rel}"
                     )
+        # Verify cross-skill references (../<skill>/scripts|references/...) point at real files,
+        # so a renamed or moved shared script cannot silently break start-work / end-work.
+        for match in SIBLING_REF_RE.finditer(text):
+            sibling, rel = match.group(1), match.group(2)
+            if "*" in rel or "<" in rel:
+                continue
+            if not (skills_dir / sibling / rel).is_file():
+                defects.append(
+                    f"H2: {folder.name}/SKILL.md 引用了不存在的同層技能附檔：../{sibling}/{rel}"
+                )
 
     return defects
 

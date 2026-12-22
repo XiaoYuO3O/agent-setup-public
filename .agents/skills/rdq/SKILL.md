@@ -111,6 +111,7 @@ description: >-
    （Windows 用 `python`；交棒下游動工前可加 `--require-confirmed` 驗證 `status: confirmed` 硬閘門；若尚未建專案僅貼於對話，須人工逐項確認：規格卡 ≤ 60 行、含 `project_scale` 與 `status: draft`、關鍵詞粗體、`rubric.md` 零模糊形容詞且含可執行硬檢核指令與凍結聲明）。
 2. **硬停點確認與交棒**：
    - 明確詢問：「**請掃一眼 `❓ 假設` 與 `rubric.md`：有沒有要推翻或微調的地方？若沒問題，我就將 `status` 改為 `confirmed` 並凍結 `rubric.md`，接下來要走哪一步？**」
+     0. 全新專案、還在點子階段 → 回到或改走 **`project-kickoff`**（新專案一條龍：可行性小實驗 → 本機暫存資料夾 → 派 AntiGravity 調研 → 審核 → 修訂 → 架構＋紅隊 → 凍結；本 RDQ 即其第 ② 步，記得加問私密資料、外部審核者與 3–5 句關鍵原話）
      1. 尚未建專案 → 執行 **`init-project`**（依 `project_scale` 建立輕量或完整八步＋五層工程骨架）
      2. 需要查技術前例或論文 → 執行 **`paper-research`**（專案八步 Step 3＋NotebookLM）
      3. 完整版專案且路線已明 → 進入八步 Step 4（畫 Mermaid 流程圖與狀態機、寫 `specs/規格.md` 並紅隊挑錯）

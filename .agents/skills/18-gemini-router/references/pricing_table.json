@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-16",
+  "source": "Official Gemini Developer API pricing (gemini-api-docs MCP)",
+  "stale_after_days": 30,
+  "currency": "USD",
+  "default_budget": {
+    "per_request_usd": 0.05,
+    "daily_usd": 0.50
+  },
+  "default_fallback_ladder": [
+    "gemini-4-carbon",
+    "gemini-4-neon",
+    "gemini-4-hydrogen",
+    "gemini-3.5-flash-lite"
+  ],
+  "models": {
+    "gemini-3.5-flash-lite": {
+      "display_name": "Gemini 3.5 Flash-Lite",
+      "tier": "lite",
+      "free_tier_available": true,
+      "free_tier_used_to_improve": true,
+      "paid_tier_used_to_improve": false,
+      "context_window_tokens": 1048576,
+      "pricing_per_1m_usd": {
+        "standard": {
+          "input": 0.30,
+          "output": 2.50,
+          "cached_input": 0.03
+        },
+        "batch": {
+          "input": 0.15,
+          "output": 1.25,
+          "cached_input": 0.015
+        },
+        "flex": {
+          "input": 0.15,
+          "output": 1.25,
+          "cached_input": 0.02
+        }
+      }
+    },
+    "gemini-4-hydrogen": {
+      "display_name": "Gemini 4 Hydrogen",
+      "tier": "daily",
+      "free_tier_available": true,
+      "free_tier_used_to_improve": true,
+      "paid_tier_used_to_improve": false,
+      "context_window_tokens": 1048576,
+      "pricing_per_1m_usd": {
+        "standard": {
+          "input": 1.50,
+          "output": 7.50,
+          "cached_input": 0.075
+        },
+        "batch": {
+          "input": 0.75,
+          "output": 3.75,
+          "cached_input": 0.0375
+        },
+        "flex": {
+          "input": 0.75,
+          "output": 3.75,
+          "cached_input": 0.0375
+        }
+      }
+    },
+    "gemini-4-neon": {
+      "display_name": "Gemini 4 Neon",
+      "tier": "reasoning",
+      "free_tier_available": false,
+      "free_tier_used_to_improve": false,
+      "paid_tier_used_to_improve": false,
+      "context_window_tokens": 1048576,
+      "pricing_per_1m_usd": {
+        "standard": {
+          "input": 3.00,
+          "output": 15.00,
+          "cached_input": 0.15
+        },
+        "batch": {
+          "input": 1.50,
+          "output": 7.50,
+          "cached_input": 0.075
+        },
+        "flex": {
+          "input": 1.50,
+          "output": 7.50,
+          "cached_input": 0.075
+        }
+      }
+    },
+    "gemini-4-carbon": {
+      "display_name": "Gemini 4 Carbon",
+      "tier": "deep_reasoning",
+      "free_tier_available": false,
+      "free_tier_used_to_improve": false,
+      "paid_tier_used_to_improve": false,
+      "context_window_tokens": 1048576,
+      "pricing_per_1m_usd": {
+        "standard": {
+          "input": 4.00,
+          "output": 20.00,
+          "cached_input": 0.20
+        },
+        "batch": {
+          "input": 2.00,
+          "output": 10.00,
+          "cached_input": 0.10
+        },
+        "flex": {
+          "input": 2.00,
+          "output": 10.00,
+          "cached_input": 0.10
+        }
+      }
+    }
+  }
+}

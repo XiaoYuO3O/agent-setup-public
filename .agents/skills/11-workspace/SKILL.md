@@ -4,9 +4,11 @@ description: >-
   Coordinates the cross-platform (Windows & macOS) project workspace lifecycle combining
   One-Desk Three-Cabinets with Five-Layer Engineering: local-disk project initialization,
   read-only start-work checks, verification-first end-work sync, independent rubric
-  grading, and weekly harness reviews. Use when the user asks about workspace workflow
-  setup, 「建立工作模式」, 「工作區流程」, or how init-project / start-work / end-work
-  work together. Don't use for directly executing a single phase (use init-project,
+  grading, weekly harness reviews, and the cross-agent task-card protocol (docs/agent-tasks/
+  with the bundled dependency-free check_scope.py for write-scope, overlap and dispatcher
+  acceptance checks). Use when the user asks about workspace workflow setup,
+  「建立工作模式」, 「工作區流程」, 「派單」, 「寫指派單」, 「任務單」, or how init-project /
+  start-work / end-work work together. Don't use for directly executing a single phase (use init-project,
   start-work, end-work, rdq, rubric-grader, or weekly-harness-review directly instead).
 ---
 
@@ -15,7 +17,7 @@ description: >-
 > 適用於 **Windows 與 macOS 雙平台**，跨 Claude Code、AntiGravity、Codex 與 OpenCode 互通。核心鐵律：**Git 專案與程式碼一律放本機硬碟（僅透過 GitHub 同步），Obsidian 駕駛艙與交付物放 Google Drive**。
 
 ## 觸發詞與邊界
-- **適用觸發**：`建立工作模式`、`工作區流程`、`說明開工與收工怎麼配合`、`11-workspace`
+- **適用觸發**：`建立工作模式`、`工作區流程`、`說明開工與收工怎麼配合`、`11-workspace`、`派單`、`寫指派單`、`任務單`、`跨 Agent 並行`
 - **不適用情境（負向邊界）**：
   - 直接執行單一階段動作時，勿停留在本總覽技能，請直接啟用對應專職技能：需求釐清用 `rdq`、建新專案用 `init-project`、日常開工用 `start-work`、日常收工用 `end-work`、驗收審查用 `rubric-grader`、每週規則清理用 `weekly-harness-review`。
 
@@ -23,6 +25,7 @@ description: >-
 
 | 階段 | 建議技能 | 核心產出與紅線 |
 | :--- | :--- | :--- |
+| **新專案點子到凍結（Step 1–4）** | `project-kickoff` | 十步：看額度 → RDQ → 可行性小實驗 → 本機暫存資料夾 → 派調研單 → 審核＋交叉比對 → RDQ 修訂 → 派架構單＋紅隊 → 凍結交 `init-project` → 凍結後變更（`specs/偏離登錄.md`）；並行子代理 ≤ 5、審核前額度留 25% |
 | **需求與驗收（Step 1–2）** | `rdq` | `specs/需求.md`＋是非可判定凍結版 `rubric.md`（禁用模糊形容詞） |
 | **初始化專案** | `init-project` | 本機 `~/Projects/` 或 `C:\Users\USER\Projects\`、SSOT 藍圖（≤ 200 行）、`handoff.md`、`workspace_doctor.py`、**必裝雙平台基礎 Harness 門禁（`.claude/`＋`.agents/hooks.json`）**、按需進階選配、Google Drive 駕駛艙與 `--private` GitHub 庫 |
 | **前例與文獻（Step 3）** | `paper-research` | 核實 URL＋頁碼來源、NotebookLM 跨文獻統整、Obsidian `Clipping/` 與 `知識庫/`（無來源不用） |
@@ -38,7 +41,7 @@ description: >-
 - **Google Drive Obsidian 專案駕駛艙（優先）**：
   - Windows：`g:\我的雲端硬碟\Ai agent\Obsidian Vault\01-專案與主題 (Projects)\<專案名稱>-駕駛艙.md`
   - macOS：依全域規則檔所載路徑，或自動偵測 `~/Library/CloudStorage/GoogleDrive-*/My Drive/Ai agent/Obsidian Vault/01-專案與主題 (Projects)/<專案名稱>-駕駛艙.md`
-- **全域 Skills 五處同步目標**（搭配 `scripts/sync_skills.py` 與 `scripts/check_skills.py --check-sync`）：
+- **全域 Skills 五處同步目標**（搭配 `antigravity-agent-setup/scripts/sync_skills.py` 與 `antigravity-agent-setup/scripts/check_skills.py --check-sync`）：
   1. `~/.agents/skills/`
   2. `~/.gemini/config/skills/`
   3. `~/.claude/skills/`（保留 `synced/` 與 `.trash/` 不動）
@@ -50,3 +53,9 @@ description: >-
 - 切勿在 Google Drive / OneDrive / Dropbox / iCloud 內操作 `.git`。
 - 開工僅在工作樹完全乾淨且純粹落後遠端時自動執行 `git pull --ff-only`；未經使用者確認不執行 `git merge`/`rebase`、`chezmoi update`、`git push` 或公開倉庫。
 - 每次調整工作區結構後，執行 `python scripts/workspace_doctor.py`（macOS 用 `python3`）確認 0 個 `[阻擋]` 才算完成。
+
+## 4. 跨 Agent 並行任務單（派單 → 認領 → 收工自檢 → 派單者驗收）
+- **協定與範本**：`references/agent-tasks-protocol.md`；專案啟用時複製成 `docs/agent-tasks/README.md`，`start-work`（第 1.5 步）與 `end-work`（第 1 步第 3、4 項）看到 `docs/agent-tasks/` 就會照做。
+- **檢核工具**：`scripts/check_scope.py`（不需 PyYAML；專案自帶同名腳本時以專案版為準）。結束碼 `0` 通過、`1` 越界或範圍交集、`2` 沒查成（不得當通過）。
+- **派單時**（使用者說「派單」「寫指派單給 AntiGravity」）：照範本寫任務單，`write_scope` 只列受派者必寫的路徑；`acceptance` 要能直接執行並以 Exit Code `0` 判定；`handoff.md`「📬 指派中任務」加一行；記下派單當下的 commit 供驗收用；寫完跑 `python <check_scope> --static`。
+- **分工**：受派者只寫 `write_scope`、提交訊息含 `task_id`、不寫駕駛艙；派單者用 `--accept` 驗收並更新駕駛艙（2026-12-19 使用者確認）。

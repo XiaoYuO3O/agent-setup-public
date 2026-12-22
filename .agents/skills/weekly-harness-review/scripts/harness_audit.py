@@ -281,6 +281,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--json", action="store_true", dest="as_json", help="Output JSON report")
     args = parser.parse_args(argv)
 
+    # Windows zh-TW pipes default to cp950, which cannot encode report symbols such as "≤".
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):
+            pass
+
     project_dir = Path(args.project_dir).resolve()
     cockpit_path = Path(args.cockpit).resolve() if args.cockpit else None
     skills_dir = Path(args.scan_skills).resolve() if args.scan_skills else None

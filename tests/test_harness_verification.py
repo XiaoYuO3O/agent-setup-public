@@ -24,6 +24,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 from unittest import mock
 
@@ -95,6 +96,10 @@ generate_image = _load_module(
     "generate_image",
     REPO_ROOT / ".agents" / "skills" / "12-draw" / "scripts" / "generate_image.py",
 )
+gemini_router = _load_module(
+    "gemini_router",
+    REPO_ROOT / ".agents" / "skills" / "18-gemini-router" / "scripts" / "gemini_router.py",
+)
 
 
 def _init_temp_git_repo(repo_dir: Path) -> None:
@@ -144,6 +149,38 @@ class TestCheckSkills(unittest.TestCase):
             self.assertTrue(any("wrong-name" in d and "不一致" in d for d in defects), defects)
             self.assertTrue(any("references/missing.md" in d for d in defects), defects)
             self.assertTrue(any("超過 Progressive Disclosure 上限" in d for d in defects), defects)
+
+    def test_sibling_skill_references_must_exist(self) -> None:
+        """H2：`../<技能>/scripts|references/...` 跨技能引用要指向真的檔（start-work／end-work 共用 check_scope.py）。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            s_dir = Path(tmp) / ".agents" / "skills"
+            shared = s_dir / "shared-skill"
+            (shared / "scripts").mkdir(parents=True)
+            (shared / "scripts" / "tool.py").write_text("print('ok')\n", encoding="utf-8")
+            (shared / "SKILL.md").write_text(
+                "---\nname: shared-skill\ndescription: Shared.\n---\n\nRun `scripts/tool.py`.\n", encoding="utf-8"
+            )
+            user = s_dir / "user-skill"
+            user.mkdir()
+            (user / "SKILL.md").write_text(
+                "---\nname: user-skill\ndescription: Uses a sibling.\n---\n\n"
+                "Run `../shared-skill/scripts/tool.py`; template `../shared-skill/references/<name>.md`.\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(check_skills.check_skills_dir(s_dir), [])  # 陽性對照：存在就通過、<佔位> 略過
+
+            (user / "SKILL.md").write_text(
+                "---\nname: user-skill\ndescription: Uses a sibling.\n---\n\n"
+                "Run `../shared-skill/scripts/renamed.py` and `../ghost-skill/references/x.md`.\n",
+                encoding="utf-8",
+            )
+            defects = check_skills.check_skills_dir(s_dir)
+            self.assertTrue(
+                any("引用了不存在的同層技能附檔：../shared-skill/scripts/renamed.py" in d for d in defects), defects
+            )
+            self.assertTrue(
+                any("引用了不存在的同層技能附檔：../ghost-skill/references/x.md" in d for d in defects), defects
+            )
 
     def test_sync_parity_and_preserved_dirs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -1058,6 +1095,344 @@ class TestAntigravityHooks(unittest.TestCase):
             out = json.loads(proc.stdout)
             self.assertEqual(out["decision"], "deny")
 
+    def test_campus_network_tailscale_and_ping_gates(self) -> None:
+        guard_script = (
+            REPO_ROOT / "templates" / "project-starter" / ".agents" / "hooks" / "pre_tool_guard.py"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def eval_cmd(cmd: str, network_only: bool = False) -> dict:
+                return ag_pre_tool_guard.evaluate_pre_tool(
+                    {"toolCall": {"name": "run_command", "args": {"CommandLine": cmd}}},
+                    root,
+                    network_only=network_only,
+                )
+
+            # 1) Hard DENY: Tailscale exposure, firewall off, DNS/DHCP/ICS, scanners, flood/sweep ping
+            for cmd in (
+                "tailscale up --advertise-exit-node",
+                "tailscale set --advertise-exit-node=true",
+                "tailscale up --advertise-routes=192.168.1.0/24",
+                "tailscale set --advertise-routes 10.0.0.0/8",
+                "tailscale funnel 8080",
+                "netsh advfirewall set allprofiles state off",
+                "Set-NetFirewallProfile -Profile Public -Enabled False",
+                "Start-Service SharedAccess",
+                "Set-Service -Name SharedAccess -StartupType Automatic",
+                "Start-Service DHCPServer",
+                "dnsmasq --no-daemon",
+                "systemctl start isc-dhcp-server",
+                "nmap -sn 140.116.0.0/24",
+                "masscan 140.116.0.0/24 -p22",
+                "ping -t 100.72.88.114",
+                "ping -f 100.72.88.114",
+                "ping -n 50 100.72.88.114",
+                "ping -l 1000 100.72.88.114",
+                "Test-Connection 100.72.88.114 -Count 30",
+                "1..254 | % { ping -n 1 192.168.1.$_ }",
+                # Inbound allow without Tailscale binding / campus NIC set to Private
+                "New-NetFirewallRule -DisplayName test -Direction Inbound -Action Allow",
+                "Set-NetConnectionProfile -InterfaceAlias Ethernet -NetworkCategory Private",
+            ):
+                res = eval_cmd(cmd)
+                self.assertEqual(res["decision"], "deny", (cmd, res))
+
+            # 2) FORCE_ASK: SSH/sshd, firewall/NIC modifications, non-Tailnet ping/port probes
+            for cmd in (
+                "ssh user@140.116.1.1",
+                "ssh user@100.72.88.114",
+                "scp file.txt user@100.72.88.114:/tmp/",
+                "tailscale up --ssh",
+                "Start-Service sshd",
+                "New-NetFirewallRule -DisplayName ts-rdp -Direction Inbound -Protocol TCP -LocalPort 3389"
+                " -InterfaceAlias Tailscale -RemoteAddress 100.64.0.0/10 -Action Allow",
+                "Set-NetConnectionProfile -InterfaceAlias Tailscale -NetworkCategory Private",
+                "Set-Service -Name SharedAccess -StartupType Disabled",
+                "ping -n 4 140.116.1.1",
+                "ping 8.8.8.8",
+                "Test-Connection -ComputerName 140.116.1.1 -Count 4",
+                "Test-NetConnection 140.116.1.1 -Port 22",
+            ):
+                res = eval_cmd(cmd)
+                self.assertEqual(res["decision"], "force_ask", (cmd, res))
+
+            # 3) Compliant Tailscale / Tailnet commands must NOT be denied or force_asked
+            for cmd in (
+                "tailscale status",
+                "tailscale ping desktop-jmb4rpf",
+                "tailscale.exe ping 100.72.88.114",
+                "tailscale set --advertise-exit-node=false --advertise-routes= --ssh=false",
+                "tailscale set --unattended",
+                "ping -n 4 100.72.88.114",
+                "ping -c 4 100.81.244.64",
+                "ping -n 4 desktop-jmb4rpf.ts.net",
+                "ping -n 2 127.0.0.1",
+                "Test-Connection -ComputerName 100.72.88.114 -Count 4",
+            ):
+                res = eval_cmd(cmd)
+                self.assertEqual(res["decision"], "ask", (cmd, res))
+
+            # 4) Global --network-only subprocess check
+            for cmd, expected in (
+                ("nmap -sS 140.116.1.1", "deny"),
+                ("ping -n 4 140.116.1.1", "force_ask"),
+                ("tailscale ping desktop-jmb4rpf", "ask"),
+                ("ping -n 4 100.72.88.114", "ask"),
+            ):
+                proc = subprocess.run(
+                    [sys.executable, str(guard_script), "--network-only"],
+                    input=json.dumps({"toolCall": {"name": "run_command", "args": {"CommandLine": cmd}}}),
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    capture_output=True,
+                )
+                self.assertEqual(proc.returncode, 0, (cmd, proc.stderr))
+                self.assertEqual(json.loads(proc.stdout)["decision"], expected, (cmd, proc.stdout))
+
+    def test_campus_dns_dhcp_firewall_wsl_and_p2p_gates(self) -> None:
+        """2026-12-14 campus corrections: DHCP 68, external DNS, inbound rules, WSL NAT, P2P, exit node use."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def eval_cmd(cmd: str) -> dict:
+                return ag_pre_tool_guard.evaluate_pre_tool(
+                    {"toolCall": {"name": "run_command", "args": {"CommandLine": cmd}}},
+                    root,
+                    network_only=True,
+                )
+
+            deny_cases = (
+                # Tailscale: never use another node as exit node
+                "tailscale set --exit-node=100.80.93.12",
+                "tailscale up --exit-node mpid-home --exit-node-allow-lan-access",
+                # DHCP client port 68 must never be blocked
+                "New-NetFirewallRule -DisplayName CampusGuard-Block-DHCP-In -Direction Inbound -Protocol UDP"
+                " -LocalPort 67,68 -Action Block -InterfaceAlias Ethernet",
+                "Get-NetFirewallRule -DisplayName 'CampusGuard-Block-DHCP-In' | Get-NetFirewallPortFilter"
+                " | Set-NetFirewallPortFilter -LocalPort 67,68",
+                "netsh advfirewall firewall add rule name=b dir=in action=block protocol=UDP localport=67-68",
+                # Only campus DNS
+                "Set-DnsClientServerAddress -InterfaceAlias Ethernet -ServerAddresses 8.8.8.8,1.1.1.1",
+                "netsh interface ipv4 set dnsservers name=Ethernet source=static address=1.1.1.1",
+                'echo "nameserver 8.8.8.8" | sudo tee /etc/resolv.conf',
+                "resolvectl dns eth0 9.9.9.9",
+                # Inbound exposure / weakening CampusGuard
+                "New-NetFirewallRule -DisplayName dev -Direction Inbound -Program node.exe -Action Allow -Profile Any",
+                "Set-NetFirewallRule -DisplayName 'Node.js JavaScript Runtime' -Profile Any",
+                "netsh advfirewall firewall add rule name=dev dir=in action=allow protocol=TCP localport=8000",
+                "Enable-NetFirewallRule -DisplayGroup 'Remote Desktop'",
+                "Remove-NetFirewallRule -DisplayName 'CampusGuard-Block-SSH-In'",
+                "Set-NetFirewallProfile -Profile Public -DefaultInboundAction Allow",
+                # ICS / forwarding / services
+                "$cfg.EnableSharing(0)",
+                "Set-NetIPInterface -InterfaceAlias Ethernet -Forwarding Enabled",
+                "Set-Service -StartupType Automatic -Name SharedAccess",
+                "sc.exe config SharedAccess start= auto",
+                "Install-WindowsFeature DHCP",
+                "sudo apt install -y dnsmasq",
+                "wsl -- sudo systemctl enable --now dnsmasq",
+                # WSL usage conditions
+                "echo networkingMode=mirrored >> $env:USERPROFILE\\.wslconfig",
+                "Add-Content $env:USERPROFILE\\.wslconfig 'firewall=false'",
+                "Set-NetFirewallHyperVVMSetting -Name '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' -DefaultInboundAction Allow",
+                "netsh interface portproxy add v4tov4 listenport=2222 connectport=22 connectaddress=172.20.1.2",
+                "netsh interface portproxy add v4tov4 listenaddress=0.0.0.0 listenport=80 connectport=80 connectaddress=172.20.1.2",
+                "docker run -d -p 53:53/udp pihole/pihole",
+                # IP/MAC binding, scanners, P2P
+                "Set-NetAdapter -Name Ethernet -MacAddress 00-11-22-33-44-55",
+                "rustscan -a 203.0.113.0/28",
+                "nc -zv 203.0.113.1 20-80",
+                "fping -g 203.0.113.0/28",
+                "qbittorrent-nox",
+                "winget install qBittorrent.qBittorrent",
+                "aria2c ubuntu.torrent",
+                "while true; do ping -n 1 100.80.93.12; sleep 60; done",
+                "for /L %i in (1,1,254) do ping -n 1 203.0.113.%i",
+                "Test-Connection 100.72.88.114 -Continuous",
+            )
+            for cmd in deny_cases:
+                res = eval_cmd(cmd)
+                self.assertEqual(res["decision"], "deny", (cmd, res))
+
+            force_ask_cases = (
+                "Set-DnsClientServerAddress -InterfaceIndex 12 -ServerAddresses 120.117.2.1,120.117.2.2",
+                "Set-DnsClientServerAddress -InterfaceAlias Ethernet -ResetServerAddresses",
+                "New-NetFirewallRule -DisplayName dev -Direction Inbound -LocalPort 3000 -Protocol TCP"
+                " -Action Allow -Profile Private",
+                "Get-NetFirewallRule -DisplayName 'CampusGuard-Block-DHCP-In' | Get-NetFirewallPortFilter"
+                " | Set-NetFirewallPortFilter -LocalPort 67",
+                "Get-NetFirewallRule -DisplayName 'Node.js JavaScript Runtime' | Set-NetFirewallRule -Profile Private",
+                "Set-Service -Name SharedAccess -StartupType Manual",
+                "Add-Content $env:USERPROFILE\\.wslconfig 'dnsTunneling=false'",
+                "netsh interface portproxy add v4tov4 listenaddress=100.72.88.114 listenport=8080"
+                " connectport=8080 connectaddress=172.20.1.2",
+                "New-NetIPAddress -InterfaceAlias Ethernet -IPAddress 203.0.113.8 -PrefixLength 28",
+                "sudo apt install -y openssh-server",
+                "tailscale down",
+                "ipconfig /release",
+                "Stop-Service Tailscale",
+                "wsl --unregister Ubuntu",
+                "syncthing",
+            )
+            for cmd in force_ask_cases:
+                res = eval_cmd(cmd)
+                self.assertEqual(res["decision"], "force_ask", (cmd, res))
+
+            ask_cases = (
+                "tailscale set --exit-node=",
+                "tailscale set --exit-node-allow-lan-access=false",
+                "cat /etc/resolv.conf",
+                "wsl -- cat /etc/resolv.conf",
+                "Get-Content $env:USERPROFILE\\.wslconfig",
+                "Restart-Service Dnscache",
+                "sudo apt install -y bind9-dnsutils",
+                "docker run -d -p 127.0.0.1:53:53/udp image",
+                "docker run -d -p 8080:80 nginx",
+                "aria2c https://example.com/ubuntu.iso",
+                "pip install python-nmap",
+                "ping -n 4 100.72.88.114; echo done",
+                "cd ..; ping -n 4 100.72.88.114",
+                "for n in mpid-home dory; do tailscale ping -c 3 $n; done",
+                "ipconfig /renew",
+                "wsl --install --no-launch",
+            )
+            for cmd in ask_cases:
+                res = eval_cmd(cmd)
+                self.assertEqual(res["decision"], "ask", (cmd, res))
+
+            # Campus DNS allow-list is configurable for other campuses
+            with mock.patch.dict(os.environ, {"CAMPUS_DNS_SERVERS": "140.116.1.1"}):
+                self.assertEqual(
+                    eval_cmd("Set-DnsClientServerAddress -InterfaceIndex 3 -ServerAddresses 140.116.1.1")["decision"],
+                    "force_ask",
+                )
+                self.assertEqual(
+                    eval_cmd("Set-DnsClientServerAddress -InterfaceIndex 3 -ServerAddresses 120.117.2.1")["decision"],
+                    "deny",
+                )
+
+    def test_guard_scrubs_data_arguments_without_opening_bypasses(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def decision(cmd: str) -> str:
+                return ag_pre_tool_guard.evaluate_pre_tool(
+                    {"toolCall": {"name": "run_command", "args": {"CommandLine": cmd}}},
+                    root,
+                    network_only=True,
+                )["decision"]
+
+            # Commit messages, search patterns and file names are data, not actions
+            for cmd in (
+                'git commit -m "docs: 禁止 nmap 掃描與 tailscale funnel"',
+                "git commit -m \"$(cat <<'EOF'\nfeat: 封鎖 nmap 與 --advertise-exit-node\n\nEOF\n)\"",
+                "git commit -F - <<'EOF'\nfix: nmap -sS 10.0.0.0/24 example\nEOF",
+                'grep -rn "tailscale funnel" templates',
+                "rg -n 'nmap|masscan' templates",
+                "Select-String -Path x.md -Pattern 'advertise-exit-node'",
+                "cat templates/nmap-notes.md",
+                "git add templates/campus-network-tailscale-guard.md && git commit -m 'nmap'",
+            ):
+                self.assertEqual(decision(cmd), "ask", cmd)
+
+            # Substitution, interpreters, extra segments and unbalanced quotes are still checked
+            for cmd in (
+                'git commit -m "$(nmap -sS 10.0.0.1)"',
+                "grep x file | sh -c 'nmap 10.0.0.1'",
+                'echo "nmap -sS 10.0.0.0/24" | bash',
+                "git log --oneline; nmap 10.0.0.1",
+                'Select-String -Path "C:\\logs\\" nmap; nmap 10.0.0.0/24',
+                "rg --pre nmap x",
+                "git push origin +main",
+            ):
+                self.assertEqual(decision(cmd), "deny", cmd)
+            # A trailing "rm -f" must not be read as "git push -f"
+            self.assertEqual(decision("git push origin main && rm -f x"), "force_ask")
+
+    def test_network_config_file_writes_and_claude_code_adapter(self) -> None:
+        guard_script = (
+            REPO_ROOT / "templates" / "project-starter" / ".agents" / "hooks" / "pre_tool_guard.py"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            # AntiGravity global hook (network-only) also inspects network config file writes
+            def ag_write(tool: str, args: dict) -> str:
+                return ag_pre_tool_guard.evaluate_pre_tool(
+                    {"toolCall": {"name": tool, "args": args}}, root, network_only=True
+                )["decision"]
+
+            self.assertEqual(
+                ag_write("write_to_file", {"TargetFile": "C:/Users/demo/.wslconfig", "CodeContent": "[wsl2]\nnetworkingMode=bridged\n"}),
+                "deny",
+            )
+            self.assertEqual(
+                ag_write(
+                    "replace_file_content",
+                    {
+                        "TargetFile": "C:/Users/demo/.wslconfig",
+                        "ReplacementChunks": [{"TargetContent": "networkingMode=mirrored", "ReplacementContent": "networkingMode=nat"}],
+                        "Instruction": "switch from mirrored to nat",
+                    },
+                ),
+                "ask",
+            )
+            self.assertEqual(ag_write("write_to_file", {"TargetFile": "notes.md", "CodeContent": "nmap"}), "ask")
+
+            def claude(payload: object) -> tuple:
+                proc = subprocess.run(
+                    [sys.executable, str(guard_script), "--network-only", "--claude"],
+                    input=payload if isinstance(payload, str) else json.dumps(payload),
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    capture_output=True,
+                )
+                out = proc.stdout.strip()
+                if not out:
+                    return proc.returncode, ""
+                spec = json.loads(out)["hookSpecificOutput"]
+                self.assertEqual(spec["hookEventName"], "PreToolUse")
+                self.assertTrue(spec["permissionDecisionReason"])
+                return proc.returncode, spec["permissionDecision"]
+
+            def event(tool: str, tool_input: dict) -> dict:
+                return {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tool_input}
+
+            for payload, expected in (
+                (event("Bash", {"command": "nmap -sS 10.0.0.1"}), "deny"),
+                (event("PowerShell", {"command": "ping -n 4 8.8.8.8"}), "ask"),
+                (event("mcp__terminal__run_in_terminal", {"command": "tailscale set --exit-node=mpid-home"}), "deny"),
+                # Generic git push confirmation stays with Claude Code's own permission rules
+                (event("Bash", {"command": "git push origin master"}), ""),
+                (event("Bash", {"command": "ls -la"}), ""),
+                (event("Write", {"file_path": "C:\\Users\\u\\.wslconfig", "content": "[wsl2]\nnetworkingMode=mirrored\n"}), "deny"),
+                (event("Write", {"file_path": "C:\\Users\\u\\.wslconfig", "content": "[wsl2]\nnetworkingMode=nat\ndnsTunneling=true\nfirewall=true\n"}), ""),
+                # Comment lines are documentation, not settings
+                (event("Write", {"file_path": "C:\\Users\\u\\.wslconfig", "content": "# never set firewall=false or networkingMode=mirrored\n[wsl2]\nnetworkingMode=nat\nfirewall=true\n"}), ""),
+                (event("Write", {"file_path": "C:\\Users\\u\\.wslconfig", "content": "[wsl2]\n# safe\nfirewall=false\n"}), "deny"),
+                (event("Edit", {"file_path": "C:\\Users\\u\\.wslconfig", "old_string": "networkingMode=mirrored", "new_string": "networkingMode=nat"}), ""),
+                (event("MultiEdit", {"file_path": "/etc/resolv.conf", "edits": [{"old_string": "a", "new_string": "nameserver 8.8.8.8"}]}), "deny"),
+                (event("Write", {"file_path": "C:\\x\\notes.md", "content": "nmap tailscale funnel"}), ""),
+                ("not json", ""),
+            ):
+                rc, got = claude(payload)
+                self.assertEqual(rc, 0, payload)
+                self.assertEqual(got, expected, payload)
+
+            # Claude payload is auto-detected even without --claude
+            proc = subprocess.run(
+                [sys.executable, str(guard_script), "--network-only"],
+                input=json.dumps(event("Bash", {"command": "tailscale funnel 443"})),
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                capture_output=True,
+            )
+            self.assertEqual(json.loads(proc.stdout)["hookSpecificOutput"]["permissionDecision"], "deny")
+
     def test_ag_stop_hook_continue_anti_deadlock_cancel_and_wip(self) -> None:
         stop_script = (
             REPO_ROOT / "templates" / "project-starter" / ".agents" / "hooks" / "stop_check.py"
@@ -1343,6 +1718,7 @@ class TestGenerateImageFallback(unittest.TestCase):
         self.assertEqual(nb3_spec["params"]["response_format"]["image_size"], "8K")
         self.assertEqual(nb3_spec["params"]["response_format"]["background"], "transparent")
         self.assertEqual(nb3_spec["params"]["response_format"]["mime_type"], "image/png")
+        self.assertNotIn("response_modalities", nb3_spec["params"])
         self.assertNotIn("max_output_tokens", nb3_spec["params"])
 
         nb21_spec = generate_image.build_request_spec(
@@ -1358,6 +1734,7 @@ class TestGenerateImageFallback(unittest.TestCase):
         self.assertEqual(nb21_spec["params"]["response_format"]["image_size"], "4K")
         self.assertNotIn("background", nb21_spec["params"]["response_format"])
         self.assertNotIn("mime_type", nb21_spec["params"]["response_format"])
+        self.assertNotIn("response_modalities", nb21_spec["params"])
         self.assertNotIn("max_output_tokens", nb21_spec["params"])
         self.assertTrue(nb21_spec["sanitizations"])
 
@@ -1515,6 +1892,257 @@ class TestGenerateImageFallback(unittest.TestCase):
             )
             self.assertEqual(p_nokey.returncode, 2)
             self.assertIn("GEMINI_API_KEY", p_nokey.stderr)
+
+
+class _FakeUsage:
+    def __init__(self, inp: int, out: int, thought: int = 0, cached: int = 0) -> None:
+        self.total_input_tokens = inp
+        self.total_output_tokens = out
+        self.total_thought_tokens = thought
+        self.total_cached_tokens = cached
+        self.total_tokens = inp + out + thought
+
+
+class _FakeInteraction:
+    def __init__(self, text: str, usage: _FakeUsage, iid: str = "int_123") -> None:
+        self.output_text = text
+        self.usage = usage
+        self.id = iid
+
+
+class TestGeminiRouter(unittest.TestCase):
+    def setUp(self) -> None:
+        self.pricing = gemini_router.load_pricing_table()
+
+    def test_rule_routing_and_urgency(self) -> None:
+        r_lite = gemini_router.route_task("翻譯這段 JSON 並做分類", pricing=self.pricing)
+        self.assertEqual(r_lite["selected_model"], "gemini-3.5-flash-lite")
+        self.assertEqual(r_lite["billing_mode"], "standard")
+
+        r_daily = gemini_router.route_task("寫一個整理檔案的 Python 腳本", pricing=self.pricing)
+        self.assertEqual(r_daily["selected_model"], "gemini-4-hydrogen")
+
+        r_reason = gemini_router.route_task("請協助重構與根因分析這段程式", pricing=self.pricing)
+        self.assertEqual(r_reason["selected_model"], "gemini-4-neon")
+
+        r_deep = gemini_router.route_task("請做分散式系統架構設計", urgency="batch", pricing=self.pricing)
+        self.assertEqual(r_deep["selected_model"], "gemini-4-carbon")
+        self.assertEqual(r_deep["billing_mode"], "batch")
+        self.assertEqual(
+            r_deep["fallback_ladder"],
+            ["gemini-4-carbon", "gemini-4-neon", "gemini-4-hydrogen", "gemini-3.5-flash-lite"],
+        )
+
+        r_explicit = gemini_router.route_task("hello", task_type="reasoning", urgency="flex", pricing=self.pricing)
+        self.assertEqual(r_explicit["selected_model"], "gemini-4-neon")
+        self.assertEqual(r_explicit["billing_mode"], "flex")
+
+    def test_private_and_dual_key_resolution(self) -> None:
+        hydrogen_info = self.pricing["models"]["gemini-4-hydrogen"]
+        carbon_info = self.pricing["models"]["gemini-4-carbon"]
+        dual_env = {
+            "GEMINI_FREE_API_KEY": "free-key-value",
+            "GEMINI_PAID_API_KEY": "paid-key-value",
+        }
+        k_free = gemini_router.resolve_api_key(private=False, model_info=hydrogen_info, env=dual_env)
+        self.assertEqual(k_free["key_tier"], "free")
+        self.assertEqual(k_free["key_source"], "GEMINI_FREE_API_KEY")
+
+        k_priv = gemini_router.resolve_api_key(private=True, model_info=hydrogen_info, env=dual_env)
+        self.assertEqual(k_priv["key_tier"], "paid")
+        self.assertEqual(k_priv["key_source"], "GEMINI_PAID_API_KEY")
+
+        only_free_env = {"GEMINI_FREE_API_KEY": "free-only"}
+        k_priv_blocked = gemini_router.resolve_api_key(private=True, model_info=hydrogen_info, env=only_free_env)
+        self.assertIsNone(k_priv_blocked["api_key"])
+        self.assertEqual(k_priv_blocked["key_tier"], "paid")
+
+        single_paid_env = {"GEMINI_API_KEY": "single-key"}
+        k_carbon = gemini_router.resolve_api_key(private=False, model_info=carbon_info, env=single_paid_env)
+        self.assertEqual(k_carbon["key_tier"], "paid")
+        self.assertEqual(k_carbon["key_source"], "GEMINI_API_KEY")
+
+    def test_budget_stop_exit_3_and_confirm_override(self) -> None:
+        calls: list[str] = []
+
+        class _FakeModels:
+            def count_tokens(self, *, model: str, contents: str):
+                return type("CT", (), {"total_tokens": 5000})()
+
+        class _FakeInteractions:
+            def create(self, **kwargs):
+                calls.append(kwargs["model"])
+                return _FakeInteraction("ok", _FakeUsage(5000, 1000))
+
+        class _FakeClient:
+            models = _FakeModels()
+            interactions = _FakeInteractions()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "ledger.jsonl"
+            # Carbon ($4/$20 per 1M) with 5000 in + 10000 expected out = $0.22 > $0.05
+            res_stop = gemini_router.call_with_fallback(
+                prompt="請進行系統架構設計",
+                expected_output_tokens=10000,
+                pricing=self.pricing,
+                ledger_path=ledger,
+                client_factory=lambda _t: _FakeClient(),
+                env={"GEMINI_API_KEY": "dummy"},
+                today=date(2026, 12, 16),
+            )
+            self.assertEqual(res_stop["status"], "budget_confirmation_required")
+            self.assertEqual(res_stop["exit_code"], 3)
+            self.assertEqual(calls, [])
+            self.assertFalse(ledger.exists())
+
+            res_go = gemini_router.call_with_fallback(
+                prompt="請進行系統架構設計",
+                expected_output_tokens=10000,
+                confirm_budget=True,
+                pricing=self.pricing,
+                ledger_path=ledger,
+                client_factory=lambda _t: _FakeClient(),
+                env={"GEMINI_API_KEY": "dummy"},
+                today=date(2026, 12, 16),
+            )
+            self.assertEqual(res_go["status"], "ok")
+            self.assertEqual(res_go["exit_code"], 0)
+            self.assertEqual(calls, ["gemini-4-carbon"])
+
+            # Daily cap check: already spent $0.49 today, next call pushes over $0.50
+            gemini_router.append_ledger_entry(
+                ledger, {"date": "2026-12-16", "model": "gemini-4-hydrogen", "cost_usd": 0.49}
+            )
+            res_daily = gemini_router.call_with_fallback(
+                prompt="一般程式撰寫",
+                expected_output_tokens=2000,
+                max_request_usd=1.0,
+                max_daily_usd=0.50,
+                pricing=self.pricing,
+                ledger_path=ledger,
+                client_factory=lambda _t: _FakeClient(),
+                env={"GEMINI_API_KEY": "dummy"},
+                today=date(2026, 12, 16),
+            )
+            self.assertEqual(res_daily["exit_code"], 3)
+            self.assertTrue(res_daily["budget"]["exceeds_daily"])
+
+    def test_fallback_on_503_429_and_stop_on_401(self) -> None:
+        self.assertEqual(gemini_router.build_http_options()["retry_options"], {"attempts": 1})
+
+        class _FallbackInteractions:
+            def create(self, **kwargs):
+                m = kwargs["model"]
+                if m == "gemini-4-carbon":
+                    raise _FakeApiError(503, "service_unavailable")
+                if m == "gemini-4-neon":
+                    raise _FakeApiError(429, "rate_limit_exceeded")
+                return _FakeInteraction("fallback success", _FakeUsage(1000, 500, thought=100))
+
+        class _FallbackClient:
+            models = None
+            interactions = _FallbackInteractions()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger = Path(tmp) / "ledger.jsonl"
+            res = gemini_router.call_with_fallback(
+                prompt="系統架構審查：機密專案",
+                private=True,
+                pricing=self.pricing,
+                ledger_path=ledger,
+                client_factory=lambda _t: _FallbackClient(),
+                env={"GEMINI_PAID_API_KEY": "paid-dummy"},
+                today=date(2026, 12, 16),
+            )
+            self.assertEqual(res["status"], "ok")
+            self.assertEqual(res["selected_model"], "gemini-4-hydrogen")
+            self.assertTrue(res["downgraded"])
+            self.assertEqual([a["model"] for a in res["attempts"]], ["gemini-4-carbon", "gemini-4-neon"])
+            entries = gemini_router.load_ledger_entries(ledger)
+            self.assertEqual(len(entries), 1)
+            self.assertEqual(entries[0]["prompt_preview"], "[REDACTED:PRIVATE]")
+            self.assertTrue(entries[0]["private"])
+
+        class _AuthFailInteractions:
+            def create(self, **kwargs):
+                raise _FakeApiError(401, "API_KEY_INVALID")
+
+        class _AuthFailClient:
+            models = None
+            interactions = _AuthFailInteractions()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            res_auth = gemini_router.call_with_fallback(
+                prompt="系統架構審查",
+                pricing=self.pricing,
+                ledger_path=Path(tmp) / "ledger.jsonl",
+                client_factory=lambda _t: _AuthFailClient(),
+                env={"GEMINI_API_KEY": "bad-key"},
+                today=date(2026, 12, 16),
+            )
+            self.assertEqual(res_auth["status"], "error")
+            self.assertTrue(res_auth["fatal"])
+            self.assertEqual(len(res_auth["attempts"]), 1)
+
+    def test_pricing_staleness_30_days_and_out_of_repo_ledger(self) -> None:
+        fresh = gemini_router.check_pricing_staleness(self.pricing, today=date(2027, 1, 15))
+        self.assertEqual(fresh["age_days"], 30)
+        self.assertFalse(fresh["is_stale"])
+        self.assertIsNone(fresh["warning"])
+
+        stale = gemini_router.check_pricing_staleness(self.pricing, today=date(2027, 1, 16))
+        self.assertEqual(stale["age_days"], 31)
+        self.assertTrue(stale["is_stale"])
+        self.assertIsNotNone(stale["warning"])
+
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("GEMINI_ROUTER_DATA_DIR", None)
+            default_dir = gemini_router.resolve_ledger_dir()
+            self.assertNotIn(REPO_ROOT, default_dir.parents)
+            self.assertNotEqual(default_dir, REPO_ROOT)
+
+    def test_cli_dry_run_summary_and_rdq_confirmed(self) -> None:
+        script = REPO_ROOT / ".agents" / "skills" / "18-gemini-router" / "scripts" / "gemini_router.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            p_dry = subprocess.run(
+                [
+                    sys.executable,
+                    str(script),
+                    "--prompt",
+                    "翻譯並分類這段資料",
+                    "--ledger-dir",
+                    tmp,
+                    "--dry-run",
+                    "--json",
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+            self.assertEqual(p_dry.returncode, 0, p_dry.stderr)
+            dry_data = json.loads(p_dry.stdout)
+            self.assertEqual(dry_data["status"], "dry_run")
+            self.assertEqual(dry_data["http_options"]["retry_options"], {"attempts": 1})
+
+            p_sum = subprocess.run(
+                [sys.executable, str(script), "--ledger-dir", tmp, "--summary", "--json"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+            )
+            self.assertEqual(p_sum.returncode, 0, p_sum.stderr)
+            sum_data = json.loads(p_sum.stdout)
+            self.assertEqual(sum_data["status"], "summary")
+            self.assertEqual(sum_data["total_calls"], 0)
+
+        spec = REPO_ROOT / ".agents" / "skills" / "18-gemini-router" / "references" / "需求.md"
+        rubric = REPO_ROOT / ".agents" / "skills" / "18-gemini-router" / "references" / "rubric.md"
+        self.assertEqual(
+            check_rdq.main(["--spec", str(spec), "--rubric", str(rubric), "--require-confirmed"]),
+            0,
+        )
 
 
 if __name__ == "__main__":

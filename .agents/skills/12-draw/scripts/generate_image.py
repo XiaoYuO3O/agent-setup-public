@@ -141,7 +141,6 @@ def build_request_spec(
     params: Dict[str, Any] = {
         "model": model,
         "input": input_payload,
-        "response_modalities": ["text", "image"],
         "response_format": response_format,
     }
     if thinking_level is not None:
@@ -257,7 +256,10 @@ def _default_client_factory(api_key: str) -> Callable[[str, int], Any]:
     from google import genai  # type: ignore[import-not-found]
 
     def _create(api_version: str, timeout_ms: int) -> Any:
-        opts: Dict[str, Any] = {"timeout": timeout_ms}
+        opts: Dict[str, Any] = {
+            "timeout": timeout_ms,
+            "retry_options": {"attempts": 1},
+        }
         if api_version != "v1":
             opts["api_version"] = api_version
         return genai.Client(api_key=api_key, http_options=opts)
@@ -277,6 +279,7 @@ def generate_with_fallback(
     ref_images: Optional[Sequence[Dict[str, str]]] = None,
     start_model: Optional[str] = None,
     custom_models: Optional[Sequence[str]] = None,
+    timeout_ms: int = DEFAULT_TIMEOUT_MS,
     client_factory: Callable[[str, int], Any],
 ) -> Dict[str, Any]:
     """Attempt image generation across the resolved model ladder until one succeeds."""
@@ -297,7 +300,7 @@ def generate_with_fallback(
         )
         all_sanitizations.extend(spec["sanitizations"])
         try:
-            client = client_factory(spec["api_version"], spec["timeout_ms"])
+            client = client_factory(spec["api_version"], timeout_ms)
             interaction = client.interactions.create(**spec["params"])
             img_bytes, actual_mime = extract_image_from_interaction(interaction)
             output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -374,6 +377,12 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--ref", action="append", default=[], help="參考圖片路徑（可重複指定）")
     parser.add_argument("--start-model", help="起始嘗試模型 ID（例：gemini-nano-banana-2.1）")
     parser.add_argument("--models", help="以逗號分隔的自訂降級模型清單")
+    parser.add_argument(
+        "--timeout-ms",
+        type=int,
+        default=DEFAULT_TIMEOUT_MS,
+        help=f"單一模型請求逾時毫秒數（預設 {DEFAULT_TIMEOUT_MS}）",
+    )
     parser.add_argument("--dry-run", action="store_true", help="離線預覽降級階梯與請求規格（不呼叫 API）")
     parser.add_argument("--json", action="store_true", help="以 JSON 格式輸出結果")
     return parser
@@ -472,6 +481,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         ref_images=ref_images,
         start_model=args.start_model,
         custom_models=custom_models,
+        timeout_ms=args.timeout_ms,
         client_factory=factory,
     )
 

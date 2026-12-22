@@ -3,7 +3,9 @@ name: end-work
 description: >-
   Wraps up a work session by first running deterministic verification checks (workspace
   doctor, test suites, check_*.py scripts) so completion is decided by checks rather than
-  self-claim, updating handoff.md (explicitly separating Failed vs Blocked vs Unverified
+  self-claim, gating cross-agent task cards (docs/agent-tasks/: assignee write-scope
+  self-check and dispatcher acceptance via check_scope.py --accept, with the dispatcher
+  owning the cockpit update), updating handoff.md (explicitly separating Failed vs Blocked vs Unverified
   items) and the Google Drive Obsidian Vault project cockpit (auto-archiving when over
   30 lines), syncing modified global skills across all 5 locations and chezmoi dotfiles
   (excluding secrets/synced/cache), and committing and pushing the project repo without
@@ -33,6 +35,20 @@ description: >-
    - 若存在 `scripts/workspace_doctor.py`：執行 `python scripts/workspace_doctor.py`（macOS 用 `python3`）。
    - 若存在 `scripts/check_*.py`、專案測試套件（`pytest` / `python -m unittest` / `npm test`）或 `.claude/hooks/stop_check.py`：對本次有異動的範圍實際執行檢核並記錄確切輸出與 Exit Code。
    - **紅線原則**：若任何檢核失敗或出現 **`[阻擋]`**，**嚴禁在交接單寫成「已完成」**——必須先修復，或明確告知使用者並歸入 `handoff.md` 的「❌ 失敗／待修項目」。
+3. **任務單範圍自檢（受派者；專案有 `docs/agent-tasks/` 且本次在做自己認領的單才做）**：工具與結束碼同 `start-work` 第 1.5 步（專案版 `scripts/check_scope.py` 優先，否則 `../11-workspace/scripts/check_scope.py`）。
+   1. 依工作方式選指令，每張自己 `claimed` 的單各跑一次：
+      | 情境 | 指令 |
+      | :-- | :-- |
+      | 這個工作樹只有我在改 | `python <check_scope> <任務單>` |
+      | 同一工作樹還有別人的 `claimed` 單 | 先只 `git add <write_scope 內的路徑>`，再 `python <check_scope> <任務單> --staged` |
+      | 我在自己的 worktree 分支 | `python <check_scope> <任務單> --base main` |
+   2. Exit `1`：`[不合格]` 列出的檔不得提交；自己誤改的只還原那一個檔（`git restore -- <路徑>`），**同一工作樹禁止** `git checkout -- .`、`git reset --hard`、`git stash`、`git add -A`。確實需要改範圍外的檔 → 寫進任務單回報「⏸️ 受阻」，請派單者擴大 `write_scope`（受派者不得自己改）。Exit `2`：修好後重跑，不得略過。
+   3. 回報寫在任務單底部四欄（✅ 完成附檢核指令與 Exit Code、❌、⏸️、🧪），`status` 改 `done` 或 `blocked`，`handoff.md` 只改本單那一行；改完**再跑一次**上表指令。提交訊息必含 `task_id`。**受派者不寫 Obsidian 駕駛艙**（跳過第 3 步）。
+4. **派單者驗收（本次要結案自己派出、已 `done` 的單）**：
+   1. `python <check_scope> <任務單> --base <派單當下的 commit> --accept`：只看提交訊息含 `task_id` 的提交；自己已有含 `task_id` 的後續提交時加 `--head <受派者最後一個提交>`。
+   2. 原樣執行任務單 `acceptance` 每條指令，Exit Code 全為 `0`；查證類工作至少抽 3 條來源重開原文比對。
+   3. 小錯直接修正，並在任務單底部加「派單者驗收」一段記錄；大錯寫明退回原因，請使用者轉告受派者，不算結案。
+   4. 通過後由**派單者**在第 3 步更新駕駛艙（2026-12-19 使用者確認），`handoff.md` 本單那一行改為已驗收或移到已完成區。
 
 ### 2. 更新專案交接檔（`handoff.md` / `antigravity.md`）
 - 若專案已有 `handoff.md`，**優先更新 `handoff.md`**（慢變動規則保留於 `ANTIGRAVITY.md` / `CLAUDE.md` / `AGENTS.md`，絕不雙寫飄移）。
@@ -55,6 +71,7 @@ description: >-
    - 路徑：`<Obsidian Vault>/01-專案與主題 (Projects)/<專案名稱>-駕駛艙.md`（若已存在就原地更新，不另建重複檔）。
    - 同步寫入：最新更新時間、GitHub 連結、精簡里程碑、**關鍵決策與踩坑紀錄**、受阻提醒與下次開工接續點（**嚴禁寫入密碼、API Key、Token、Cookie 或未去識別化學生個資**）。
    - **30 行自動歸檔**：若進度里程碑累積超過 **30 行**，自動將較舊紀錄搬移至同目錄 `<專案名稱>-歷史日誌.md`，於駕駛艙留下連結保護上下文空間。
+   - **跨 Agent 任務單**：專案有 `docs/agent-tasks/` 時，駕駛艙只由派單者在驗收通過後更新；受派者跳過本步，把要記的事寫進任務單回報。
 3. 若該 Vault 本身為 Git 倉庫：執行安全檢查後 `git add -A`、`git commit` 與 `git push`（遇衝突嚴禁 `--force`）。
 4. **研究成果論文化檢查（`paper-research` 階段 6）**：本次若跑出實驗數字、做出架構決策、遇到負面結果，或查到新的論文／專利／研究報告，確認已追加到 `<專案名稱>-研究成果與論文素材.md` 與調研筆記（全收錄制，含「已查未採用」）；沒有就略過，不新建空檔。
 
@@ -74,6 +91,7 @@ description: >-
    - 檢視 `git status` 與 `git diff --cached`，確認零 `.env`、API Key、OAuth Token、Cookie、私密錄音、學生真實姓名欄位，以及模型權重（`.safetensors`、`.gguf`、`.pt`、`.pth`、`.onnx`）、資料庫（`.db`、`.sqlite`、`.sqlite3`）、資料集（`data/`、`models/`）或超大暫存檔；必要時補進 `.gitignore`，**被排除之非私密大檔改存 Google Drive 對應專案資料夾以保證專案完整**。
 3. **提交與推送**：
    - 若有待提交變更，使用清楚的繁體中文訊息執行 `git commit -m "<摘要>"`。
+   - 若 `docs/agent-tasks/` 有別的 Agent 的 `claimed` 單（共用同一工作樹），提交改為逐路徑 `git add <路徑>`，**不得** `git add -A`／`git add .`。
    - 若已設定遠端，執行 `git push`（無上游分支時用 `git push -u origin <目前分支>`）。
    - **嚴禁 `git push --force`**：若遭拒（non-fast-forward），立即停止並回報使用者遠端有新提交。
 
@@ -95,6 +113,7 @@ description: >-
 - 執行 `git status -sb`（專案倉庫與有異動的 `chezmoi`）與 `workspace_doctor.py`（若有），確認無未提交、無未推送、無阻擋項。
 - **收尾防呆自檢（必做）**：
   - [ ] 所有宣告「已完成」的項目皆已通過對應硬檢核程式或實測（無跳過檢核口頭結案）。
+  - [ ] 做任務單時範圍自檢 Exit `0`；結案別人的單時 `--accept` 與 `acceptance` 皆 Exit `0`，駕駛艙由派單者更新。
   - [ ] 未提交任何 `.env`、API Key、Token、Cookie、私密錄音或未去識別化學生姓名，亦未執行 `git push --force`。
   - [ ] 若於雲端 VM 收工，已在 `handoff.md` 留下回本機補同步指令，避免跨機斷層。
 - 以繁體中文簡潔回報：

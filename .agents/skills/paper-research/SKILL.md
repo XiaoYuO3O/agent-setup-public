@@ -29,6 +29,16 @@ description: >-
 
 ---
 
+## 委派模式（新專案 `project-kickoff` 第 ⑤⑥ 步；文獻粗工交 AntiGravity）
+- **分工**：Claude 只寫調研單、審核、與規格交叉比對；抓文獻、讀長 PDF、NotebookLM 統整交 AntiGravity。調研單範本與三型（論文／現成方案與授權／命名與相容性防撞）見 `../project-kickoff/references/task-literature.md`。
+- **交件格式**：`research/antigravity_raw/D<n>.json`（一個維度一個檔）；派單前把下面兩支腳本複製到專案 `scripts/`，先跑 `--self-test` Exit `0` 再派。
+  - `scripts/check_raw.py`：交件格式與配額（`--dims`、`--profile paper|solutions|naming`、`--min-sources`、`--recent-since`、`--spec-refs`）；軟體／資料集／模型必填授權。
+  - `scripts/bib_check.py`：書目與官方紀錄比對；**只有加 `--online` 才連網**，結束碼 `1` 列出的編號由審核者重開原文判斷。
+  - 兩支不帶參數都只驗現存檔、沒有檔就印用法回 `0`（Stop Hook 無參數呼叫不會誤擋或連網）；`2` 表示沒查成，不得當通過。
+- **審核**：照 `../project-kickoff/references/review-checklist.md`；委派模式的產出仍照本技能階段 4 沉澱到 Obsidian（由派單者整理）。
+
+---
+
 ## 六階段標準 SOP（三層漸進載入）
 
 > 筆記模板／Few-shot 範例／單篇 JSON Schema 見 `references/note-template.md`；獨立審查凍結標準見 `references/paper-rubric.md`；硬檢核腳本見 `scripts/verify_citations.py`（直接執行，不佔視窗）。

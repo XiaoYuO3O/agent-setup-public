@@ -29,6 +29,7 @@ DEFAULT_BRANCH = "main"
 # Paths relative to repo root that must never enter the public mirror
 EXCLUDED_REL_PATHS = {
     "handoff.md",
+    "specs",  # internal RDQ specs may cite real names / private context (2026-12-21)
     ".git",
     ".claude",
     ".DS_Store",
@@ -199,6 +200,8 @@ def run_leak_guard(dst_root: Path) -> List[str]:
 
     if (dst_root / "handoff.md").exists():
         findings.append("handoff.md: 根目錄私人交接檔不得出現在公開鏡像中")
+    if (dst_root / "specs").exists():
+        findings.append("specs/: 內部需求規格卡（可能含真實人名）不得出現在公開鏡像中")
 
     for path in sorted(dst_root.rglob("*")):
         if not path.is_file() or not is_text_file(path):
@@ -365,10 +368,16 @@ def main(argv: Optional[List[str]] = None) -> int:
         default="XiaoYuO3O@users.noreply.github.com",
         help="Git commit author email for the public snapshot.",
     )
-    parser.add_argument(
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument(
         "--apply",
         action="store_true",
         help="Actually push to the public mirror after all guards pass (default: dry-run).",
+    )
+    mode_group.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Explicit read-only preview (same as the default); cannot be combined with --apply.",
     )
     args = parser.parse_args(argv)
 
