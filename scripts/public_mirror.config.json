@@ -1,0 +1,34 @@
+{
+  "excluded": {
+    "handoff.md": "跨 Agent 交接單，只給自己看",
+    "specs": "內部規格會提到真實姓名和私人脈絡",
+    "docs/agent-tasks": "跨 Agent 任務單，同樣有內部脈絡",
+    "handoff-歷史.md": "交接單的歷史",
+    "docs/MAP.md": "這個專案自己的文件地圖",
+    "docs/MAP.svg": "同上",
+    "docs/map.config.json": "同上",
+    "docs/archive": "封存的舊文件",
+    "scripts/doc_map.py": "自己用的那一份；範本裡的才公開",
+    "scripts/docmap": "同上",
+    ".git": "歷史紀錄可能有個資",
+    ".claude": "本機設定",
+    ".DS_Store": "macOS 暫存"
+  },
+  "required": [
+    ".agents/skills/end-work/SKILL.md",
+    ".agents/skills/end-work/scripts/wrap.py",
+    ".agents/skills/end-work/scripts/wrapup/__init__.py",
+    ".agents/skills/end-work/scripts/ruff.toml",
+    ".agents/skills/end-work/references/projects.example.json",
+    ".agents/skills/end-work/references/manual-steps.md",
+    "tests/test_wrapup_flow.py",
+    "tests/test_wrapup_phone.py",
+    "tests/test_wrapup_process.py",
+    ".agents/skills/start-work/SKILL.md",
+    ".agents/skills/start-work/scripts/start.py",
+    ".agents/skills/start-work/scripts/startup/__init__.py",
+    ".agents/skills/start-work/references/manual-steps.md",
+    "tests/test_startup_sync.py",
+    "tests/test_startup_report.py"
+  ]
+}

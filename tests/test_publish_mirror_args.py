@@ -87,7 +87,7 @@ class TestPublishMirrorArgs(unittest.TestCase):
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         private = ["handoff-歷史.md", "docs/MAP.md", "docs/MAP.svg", "docs/map.config.json",
-                   "docs/archive/old.md", "scripts/doc_map.py", "tests/test_doc_map.py"]
+                   "docs/archive/old.md", "scripts/doc_map.py", "scripts/docmap/cli.py"]
         with tempfile.TemporaryDirectory() as tmp:
             src, dst = Path(tmp) / "src", Path(tmp) / "dst"
             dst.mkdir()

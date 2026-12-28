@@ -1,0 +1,2 @@
+# 和收工套件用同一份規則
+extend = "../../end-work/scripts/ruff.toml"

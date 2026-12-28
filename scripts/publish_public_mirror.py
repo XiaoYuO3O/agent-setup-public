@@ -14,6 +14,7 @@ Defaults to `--dry-run` (read-only preview + full leak verification).
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -26,34 +27,10 @@ from typing import Dict, List, Optional, Set, Tuple
 DEFAULT_PUBLIC_REPO = "https://github.com/XiaoYuO3O/antigravity-agent-setup-public.git"
 DEFAULT_BRANCH = "main"
 
-# Paths relative to repo root that must never enter the public mirror
-EXCLUDED_REL_PATHS = {
-    "handoff.md",
-    "specs",  # internal RDQ specs may cite real names / private context (2026-12-21)
-    "docs/agent-tasks",  # cross-agent task cards carry the same internal context (2026-12-24)
-    # private document map, handoff history and archive (2026-12-28)
-    "handoff-歷史.md",
-    "docs/MAP.md",
-    "docs/MAP.svg",
-    "docs/map.config.json",
-    "docs/archive",
-    "scripts/doc_map.py",
-    "tests/test_doc_map.py",
-    ".git",
-    ".claude",
-    ".DS_Store",
-}
-# Shared tooling that must be present in every public snapshot (2026-12-28)
-REQUIRED_REL_PATHS = (
-    ".agents/skills/end-work/SKILL.md",
-    ".agents/skills/end-work/scripts/wrap.py",
-    ".agents/skills/end-work/scripts/wrapup/__init__.py",
-    ".agents/skills/end-work/scripts/ruff.toml",
-    ".agents/skills/end-work/references/projects.example.json",
-    ".agents/skills/end-work/references/manual-steps.md",
-    "tests/test_wrapup_flow.py",
-    "tests/test_wrapup_phone.py",
-)
+# What stays private (path -> why) and what every public snapshot must contain
+CONFIG = json.loads(Path(__file__).with_name("public_mirror.config.json").read_text(encoding="utf-8"))
+EXCLUDED_REL_PATHS: Set[str] = set(CONFIG["excluded"])
+REQUIRED_REL_PATHS: Tuple[str, ...] = tuple(CONFIG["required"])
 EXCLUDED_DIR_NAMES = {".git", "__pycache__", ".pytest_cache", ".mypy_cache", "node_modules"}
 EXCLUDED_FILE_NAMES = {".DS_Store", "Thumbs.db"}
 

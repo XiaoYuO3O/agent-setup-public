@@ -79,6 +79,35 @@ def scan(root: Path, names: set[str], guard: Guard, max_bytes: int = MAX_BYTES) 
         raise StopError("這些檔不能提交：\n  " + "\n  ".join(problems))
 
 
+def scan_history(root: Path, guard: Guard) -> None:
+    """第一次推送前，檢查全部的提交；推上去的是整段歷史，刪掉的檔也看得到。
+
+    Args:
+        root: 專案資料夾。
+        guard: 個資檢查。
+
+    Raises:
+        StopError: 歷史裡有不能上傳的東西。訊息只寫檔名和原因，不印出內容。
+    """
+    # --text：git 當成二進位的檔也要逐行看；-m：合併時才加進來的內容也要看
+    plain = ("--text", "--no-color", "--no-ext-diff", "--no-textconv", "--no-prefix")
+    log = gitrepo.git(root, "log", "-p", "-m", "--format=", *plain, "HEAD")
+    found: dict[str, set[str]] = {}
+    name = ""
+    for line in log.replace("\0", "").split("\n"):
+        if line.startswith("+++ "):
+            name = line[4:].strip().strip('"')
+            if BANNED_DIR.search(name) or BANNED_SUFFIX.search(name) or ENV_FILE.search(name):
+                found.setdefault(name, set()).add("這類檔案不進 Git")
+        elif line.startswith("+"):
+            if SECRET.search(line):
+                found.setdefault(name, set()).add("疑似金鑰")
+            found.setdefault(name, set()).update(guard.reasons(line))
+    if bad := {name: reasons for name, reasons in found.items() if reasons}:
+        lines = [f"{name}（{'、'.join(sorted(reasons))}）" for name, reasons in sorted(bad.items())]
+        raise StopError("以前的提交裡有不能上傳的東西，沒有推送：\n  " + "\n  ".join(lines))
+
+
 def is_private(root: Path) -> bool:
     """確認推送目標是私有的 GitHub repo。
 

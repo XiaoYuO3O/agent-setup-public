@@ -3,32 +3,23 @@
 from __future__ import annotations
 
 import importlib.util
-import os
-import subprocess
-import sys
 from pathlib import Path
 from typing import Callable
 
-from . import gitrepo, safety
+from . import chezmoi, gitrepo, safety
 from .errors import StopError
 from .privacy import Guard
-from .settings import UTF8, Project
+from .process import run_python
+from .settings import Project
 
 Say = Callable[[str], None]
 
 
 def _script(repo: Path, name: str, *args: str) -> str:
-    done = subprocess.run(
-        [sys.executable, f"scripts/{name}", *args],
-        cwd=repo,
-        env={**os.environ, **UTF8},
-        capture_output=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-    if done.returncode:
-        raise StopError(f"{name} 沒過：\n{(done.stdout + done.stderr).strip()[-900:]}")
-    return done.stdout
+    code, output = run_python(repo, f"scripts/{name}", *args)
+    if code:
+        raise StopError(f"{name} 沒過：\n{output.strip()[-900:]}")
+    return output
 
 
 def _local_targets(repo: Path) -> list[Path]:
@@ -39,25 +30,16 @@ def _local_targets(repo: Path) -> list[Path]:
     return module.default_targets(local_only=True)
 
 
-def _chezmoi(*args: str) -> str:
-    done = subprocess.run(
-        ["chezmoi", *args], capture_output=True, encoding="utf-8", errors="replace"
-    )
-    if done.returncode:
-        raise StopError(f"chezmoi {args[0]} 失敗：{done.stderr.strip()[-400:]}")
-    return done.stdout
-
-
 def _add_to_chezmoi(
     files: list[Path], names: list[str], message: str, guard: Guard, say: Say
 ) -> None:
-    source = Path(_chezmoi("source-path").strip())
+    source = chezmoi.source()
     branch, behind, _ = gitrepo.position(source)
     if behind or gitrepo.changed(source):
         raise StopError("dotfiles 落後遠端，或有還沒提交的東西，先處理掉再同步")
     if not safety.is_private(source):
         raise StopError("dotfiles 不是私有 repo（或查不到），不推")
-    _chezmoi("add", *map(str, files))
+    chezmoi.call("add", *map(str, files))
     changed = gitrepo.changed(source)
     if not changed:
         say("  chezmoi：沒有變動")

@@ -192,6 +192,34 @@ class FlowTest(unittest.TestCase):
                 self.write("a.txt", body)
                 self.assert_stops(reason, everything=True)
 
+    def test_git_colours_cannot_hide_a_secret(self) -> None:
+        """使用者的 git 設了顏色或別的比對工具時，照樣查得到金鑰。"""
+        git(self.root, "config", "color.ui", "always")
+        git(self.root, "config", "diff.external", "echo")
+        self.write("ok.py", "print('好')\nKEY = 'gh" + "p_" + "a1" * 18 + "'\n")
+        self.assert_stops("金鑰", everything=True)
+
+    def test_secrets_in_files_git_cannot_compare(self) -> None:
+        """git 當成二進位的檔、UTF-16 的檔、檔名像萬用字元的檔，都查得到金鑰。"""
+        secret = "KEY = 'gh" + "p_" + "a1" * 18 + "'\n"
+        cases = {
+            "b.txt": b"1\0\n" + secret.encode(),
+            "a.ps1": secret.encode("utf-16"),
+            "[b].txt": secret.encode(),
+        }
+        self.write("b.txt", "1\n")
+        git(self.root, "add", "b.txt")
+        git(self.root, "commit", "-qm", "b")
+        for name, data in cases.items():
+            with self.subTest(name):
+                (self.root / name).write_bytes(data)
+                self.assert_stops("金鑰", everything=True)
+                (self.root / name).unlink()
+                git(self.root, "checkout", "-q", "b.txt")
+        (self.root / ".git/info/attributes").write_text("*.txt -diff\n", encoding="utf-8")
+        self.write("b.txt", secret)
+        self.assert_stops("金鑰", everything=True)
+
     def test_listed_name_is_blocked_everywhere(self) -> None:
         """名單上的名字不能進檔案，也不能進摘要。"""
         import hashlib
@@ -240,6 +268,13 @@ class FlowTest(unittest.TestCase):
         git(other, "commit", "-q", "--allow-empty", "-m", "n")
         git(other, "push", "-q")
         self.assert_stops("遠端比這台新")
+
+    def test_offline_stops_only_when_there_is_something_to_compare(self) -> None:
+        """有對應的遠端分支才需要連網；新開的分支離線也能提交。"""
+        git(self.root, "remote", "set-url", "origin", "https://localhost:1/x.git")
+        self.assert_stops("抓遠端沒有成功")
+        git(self.root, "checkout", "-qb", "new")
+        self.assertIn("提交 ", self.run_flow())
 
     def test_bad_summary(self) -> None:
         """格式不對、沒署名、對不到要解決的那一條，都停。"""

@@ -2,26 +2,16 @@
 
 from __future__ import annotations
 
-import os
-import subprocess
-import sys
 from pathlib import Path
 
-from .settings import UTF8
+from .process import run_python
 
 PICTURE = "docs/MAP.svg"  # doc_map.py 每次都會重寫
 
 
 def _doc_map(root: Path, *args: str) -> tuple[bool, str]:
-    done = subprocess.run(
-        [sys.executable, "scripts/doc_map.py", *args],
-        cwd=root,
-        env={**os.environ, **UTF8},
-        capture_output=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-    return done.returncode == 0, (done.stdout + done.stderr).strip()[-900:]
+    code, text = run_python(root, "scripts/doc_map.py", *args)
+    return code == 0, text.strip()[-900:]
 
 
 def available(root: Path) -> bool:

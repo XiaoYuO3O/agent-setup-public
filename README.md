@@ -48,7 +48,7 @@ python3 scripts/sync_skills.py --local-only
 | 19 | `19-anarlog` | 無 Bot 本機會議筆記與查詢（Anarlog CLI／本機 MCP、分頁逐字稿、提案修改、純本機隱私門禁與可選 Obsidian 沉澱） |
 | W1 | `rdq` | 需求探索四象限（Step 1）＋是非可判定凍結 `rubric.md`（Step 2） |
 | W2 | `init-project` | 本機專案初始化（SSOT 藍圖、八步 `specs/`、選配 Harness 門禁與私有庫） |
-| W3 | `start-work` | 開工工作區防呆健檢、安全自動 `git pull --ff-only` 與交接判讀（失敗／受阻／未驗證） |
+| W3 | `start-work` | 開工：健檢、安全更新（只快轉）、摘錄交接單與駕駛艙由 `scripts/start.py` 執行，Agent 判讀後提出建議；需和 `end-work` 一起安裝 |
 | W4 | `end-work` | 檢核優先收工：Agent 只寫摘要，檢查、交接單、提交推送、駕駛艙與技能同步由 `scripts/wrap.py` 執行 |
 | W5 | `paper-research` | 歷年技術與論文調研（Step 3：Lite/Full 分流、時間窗＋反例、NotebookLM 3 題連發與 `verify_citations.py` 硬檢核） |
 | W6 | `rubric-grader` | 獨立乾淨視窗唯讀審查官（先跑硬檢核、先列證據後評分、Loop 四道上限） |
