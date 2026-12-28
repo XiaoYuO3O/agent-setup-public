@@ -11,8 +11,8 @@
 > **文件地圖（私有庫）**：新增、改名、搬動 `.md` 後，要在 `docs/MAP.md` 登記一次，再跑 `python scripts/doc_map.py --cards`（`workspace_doctor.py` 會擋漏登記）。
 
 ## 跨平台路徑對照
-- **macOS 專案路徑（本機硬碟）**：`~/Projects/antigravity-agent-setup`
-- **Windows 專案路徑（本機硬碟）**：`C:\Users\USER\Projects\antigravity-agent-setup`
+- **macOS 專案路徑（本機硬碟）**：`~/Projects/agent-setup`
+- **Windows 專案路徑（本機硬碟）**：`C:\Users\USER\Projects\agent-setup`
 - **Google Drive 共用規則（`AGENTS.md`）**：
   - macOS：`/Users/<user>/Library/CloudStorage/GoogleDrive-<email> Drive/Ai agent/AGENTS.md`
   - Windows：`g:\我的雲端硬碟\Ai agent\AGENTS.md`

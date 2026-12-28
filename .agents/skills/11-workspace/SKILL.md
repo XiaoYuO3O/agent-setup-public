@@ -41,7 +41,7 @@ description: >-
 - **Google Drive Obsidian 專案駕駛艙（優先）**：
   - Windows：`g:\我的雲端硬碟\Ai agent\Obsidian Vault\01-專案與主題 (Projects)\<專案名稱>-駕駛艙.md`
   - macOS：依全域規則檔所載路徑，或自動偵測 `~/Library/CloudStorage/GoogleDrive-*/My Drive/Ai agent/Obsidian Vault/01-專案與主題 (Projects)/<專案名稱>-駕駛艙.md`
-- **全域 Skills 五處同步目標**（搭配 `antigravity-agent-setup/scripts/sync_skills.py` 與 `antigravity-agent-setup/scripts/check_skills.py --check-sync`）：
+- **全域 Skills 五處同步目標**（搭配 `agent-setup/scripts/sync_skills.py` 與 `agent-setup/scripts/check_skills.py --check-sync`）：
   1. `~/.agents/skills/`
   2. `~/.gemini/config/skills/`
   3. `~/.claude/skills/`（保留 `synced/` 與 `.trash/` 不動）

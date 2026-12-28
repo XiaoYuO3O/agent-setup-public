@@ -126,6 +126,25 @@ class TestCheckSkills(unittest.TestCase):
             defects = check_skills.check_sync_parity(src, [dst])
             self.assertTrue(any("內容與來源不一致" in d for d in defects), defects)
 
+    def test_skills_of_the_user_are_kept_unless_pruned(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            src, dst = Path(tmp) / "src", Path(tmp) / "dst"
+            for folder in (src / "alpha", dst / "alpha", dst / "my-own"):
+                folder.mkdir(parents=True)
+                (folder / "SKILL.md").write_text(folder.name, encoding="utf-8")
+            (dst / "alpha" / "old.md").write_text("過時", encoding="utf-8")
+
+            self.assertEqual(sync_skills.unknown_skills(src, dst), ["my-own"])
+            stats = sync_skills.sync_to_target(src, dst, apply=True)
+            self.assertEqual((stats["kept"], stats["removed"]), (1, 1))
+            self.assertEqual((dst / "my-own/SKILL.md").read_text(encoding="utf-8"), "my-own")
+            self.assertFalse((dst / "alpha/old.md").exists())
+
+            sync_skills.sync_to_target(src, dst, apply=False, prune=True)
+            self.assertTrue((dst / "my-own").is_dir())
+            sync_skills.sync_to_target(src, dst, apply=True, prune=True)
+            self.assertFalse((dst / "my-own").exists())
+
     def test_global_rules_readme_and_security_catches(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

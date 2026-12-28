@@ -10,7 +10,8 @@ from pathlib import Path
 from wrapup import gitrepo, places
 from wrapup.errors import StopError
 
-SETUP = "antigravity-agent-setup"
+SETUP = "agent-setup"
+FORMER = "antigravity-agent-setup"  # 2026-12-29 前的名字；有的電腦資料夾還沒改名
 STARTER = "templates/project-starter"
 INSTALLER = "scripts/init_project_harness.py"
 
@@ -35,7 +36,8 @@ def setup_repo() -> Path:
     """
     given = os.environ.get("AGENT_SETUP_REPO")
     spots = [Path(given)] if given else []
-    spots += [Path(__file__).resolve().parents[5], Path.home() / "Projects" / SETUP]
+    spots.append(Path(__file__).resolve().parents[5])
+    spots += [Path.home() / "Projects" / name for name in (SETUP, FORMER)]
     for spot in spots:
         if (spot / INSTALLER).is_file() and (spot / STARTER).is_dir():
             return spot

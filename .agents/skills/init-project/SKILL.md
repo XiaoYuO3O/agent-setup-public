@@ -45,7 +45,7 @@ description: >-
 ## 程式會做的事
 看位置能不能放 → 在暫存資料夾做好整份骨架、填好空格 → 只把缺少的檔放進專案 → 駕駛艙和文件地圖 → 門禁檢核和程式分工檢查 → 掃金鑰和個資後第一次提交 → 工作區健檢 → 登記到開工／收工清單 →（有 `--github`）檢查全部歷史、建立私有 repo、確認是私有才推。
 
-核心步驟出錯就停，附加項目壞了只少那一樣。各程式的分工寫在 `scripts/newproject/__init__.py`；共用零件在 `end-work` 技能裡，範本在 `antigravity-agent-setup/templates/project-starter/`，三樣都要有。
+核心步驟出錯就停，附加項目壞了只少那一樣。各程式的分工寫在 `scripts/newproject/__init__.py`；共用零件在 `end-work` 技能裡，範本在 `agent-setup/templates/project-starter/`，三樣都要有。
 
 新專案一開始就有的門禁（靠 Python 和 JSON 擋，不只靠 `.md`）：
 

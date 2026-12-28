@@ -126,7 +126,7 @@ def _build_index_readme(selected: tuple[CloudSkillSpec, ...], all_source_names: 
     lines = [
         "# Gemini 網頁版／App 雲端可用技能包",
         "",
-        "> 本目錄由 `antigravity-agent-setup/scripts/export_gemini_web_skills.py` 自動清洗打包。",
+        "> 本目錄由 `agent-setup/scripts/export_gemini_web_skills.py` 自動清洗打包。",
         "> 已移除本機 `scripts/`、隱藏檔與壓縮檔；在 Gemini 網頁版「技能 → 建立 ▾ → 上傳」選擇任一子資料夾即可匯入。",
         "",
         f"## 可上傳技能清單（共 {len(selected)} 顆）",

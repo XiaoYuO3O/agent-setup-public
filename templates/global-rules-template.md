@@ -23,7 +23,7 @@
 ## 跨 Agent 協作與接力規範（Claude Code × AntiGravity × Codex × OpenCode）
 - **藍圖與交接互通**：進入專案或執行「開工」時，互通讀取根目錄之 `handoff.md`（動態進度與跨 Agent 交接單）、`rubric.md`（若有）以及 `CLAUDE.md`、`AGENTS.md`、`ANTIGRAVITY.md`（慢變動固定規則，嚴守 ≤ 200 行，避免雙寫飄移）。
 - **單檔獨佔寫入**：多 Agent 協作同一專案時，嚴禁兩個 Agent 同時寫入同一個檔案；切換 Agent 或請另一 Agent 審查前，必須先執行「收工」或將已完成、失敗待修、外部受阻與未驗證項目寫入 `handoff.md`。
-- **全域技能同步**：新增或更新全域技能時，以 `antigravity-agent-setup/.agents/skills/` 為單一真理來源，透過 `scripts/sync_skills.py` 同步至本機四大 Agent 技能目錄（`~/.agents/skills/`、`~/.claude/skills/` 保留 `synced/` 與 `.trash/`、`~/.gemini/config/skills/`、`~/.config/opencode/skills/`）與雲端備份（若有），再視需要以 `chezmoi add` 納入跨電腦同步（嚴禁納入 `synced`、`~/.claude.json`、token、session、cache）。
+- **全域技能同步**：新增或更新全域技能時，以 `agent-setup/.agents/skills/` 為單一真理來源，透過 `scripts/sync_skills.py` 同步至本機四大 Agent 技能目錄（`~/.agents/skills/`、`~/.claude/skills/` 保留 `synced/` 與 `.trash/`、`~/.gemini/config/skills/`、`~/.config/opencode/skills/`）與雲端備份（若有），再視需要以 `chezmoi add` 納入跨電腦同步（嚴禁納入 `synced`、`~/.claude.json`、token、session、cache）。
 
 ## 用量控管、模型分工與輸入優化
 - **模型分工原則**：「最聰明的模型做規劃與審查，高速／高額度 Agent 做苦工」。高思考模型聚焦於需求探索（`rdq`）、架構設計、核心除錯與跨 Agent `git diff` 審查；大量抓檔、批次轉檔、重複產出優先透過 `handoff.md` 交由高速 Agent 執行。

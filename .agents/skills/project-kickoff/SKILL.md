@@ -106,7 +106,7 @@ description: >-
 - **位置固定**：Windows `C:\Users\USER\Projects\<英文代號>`、macOS `~/Projects/<英文代號>`；**只建本機 Git，不建 GitHub**（GitHub 等第 ⑨ 步交 `init-project` 再經確認建立）。嚴禁放雲端同步資料夾。
 - **順序**：
   1. 建資料夾 → **第一個 commit 前**先寫 `.gitignore`（至少 `data/`、`models/`、`.env`、`.env.*`）。
-  2. 第 ② 步答「有私密資料」→ 先跑 `python <antigravity-agent-setup>/scripts/init_project_harness.py --target <暫存資料夾> --scale full --harness-only`（macOS 用 `python3`），裝好基礎門禁，真實資料才可放進 `data/`。
+  2. 第 ② 步答「有私密資料」→ 先跑 `python <agent-setup>/scripts/init_project_harness.py --target <暫存資料夾> --scale full --harness-only`（macOS 用 `python3`），裝好基礎門禁，真實資料才可放進 `data/`。
   3. `git init -b main`，落盤 `specs/需求.md`、`rubric.md`（`status: draft`），連同 `experiments/` 做第一個 commit。
 - **產出檔案**：`.gitignore`、`specs/需求.md`、`rubric.md`、`experiments/`；有私密資料時另有 `scripts/workspace_doctor.py`、`.claude/settings.json`、`.claude/hooks/stop_check.py`、`.agents/hooks.json`、`.agents/hooks/pre_tool_guard.py`（連同 `toolguard/`）、`.agents/hooks/stop_check.py`、`scripts/check_structure.py`（連同 `structure/`）。
 - **進下一步的條件**：`git log` 有第一個 commit；`git ls-files` 不含 `data/`、`models/`、`.env`；`python <rdq>/scripts/check_rdq.py --spec specs/需求.md --rubric rubric.md` Exit `0`（rdq 的檢核腳本：`../rdq/scripts/check_rdq.py`）。`lightweight` → 直接到 ⑨。

@@ -10,7 +10,7 @@
    - **授權**：MIT License（Copyright (c) 2026 POUND0423），適用短劇編劇結構與審查邏輯。
 
 ## 2. 本版修改與客製化項目
-- **架構整併**：將原分散之 `shanshiba-drama`、`flow-video`、`upload-pack` 與審核流程整合為單一漸進式揭露技能 `16-ai-video`（符合 `antigravity-agent-setup` 規範）。
+- **架構整併**：將原分散之 `shanshiba-drama`、`flow-video`、`upload-pack` 與審核流程整合為單一漸進式揭露技能 `16-ai-video`（符合 `agent-setup` 規範）。
 - **去頻道化**：移除原頻道特定之「山獅霸」「阿福」角色設定、固定教室戲規範與金色印章片尾依賴，改為通用角色與頻道自訂架構。
 - **跨平台與雙比例升級**：
   - `scripts/assemble_flow.py` 新增 `--aspect 16:9` / `9:16` 雙比例組裝與安全區字幕排版，並補齊 macOS 內建繁體中文字型（`STHeiti Medium.ttc`、`Hiragino Sans GB.ttc`、`PingFang.ttc`、`Arial Unicode.ttf`）支援。

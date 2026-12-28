@@ -13,8 +13,8 @@ Agent 會自動帶你完成：**一次總體檢 → 勾選基礎＋需要的 Ski
 
 ### 💻 情境 B｜手動 clone（本人換機或開發維護）
 ```bash
-git clone https://github.com/XiaoYuO3O/antigravity-agent-setup-public.git
-cd antigravity-agent-setup
+git clone https://github.com/XiaoYuO3O/agent-setup-public.git agent-setup
+cd agent-setup
 # 僅預覽本機 4 個 Agent 技能目錄同步（可加上 --apply 正式寫入）
 python3 scripts/sync_skills.py --local-only
 ```
@@ -64,7 +64,7 @@ python3 scripts/sync_skills.py --local-only
 - **核心檢核與同步腳本**：
   - `python scripts/workspace_doctor.py`：防雲端硬碟 `.git` 損毀、殘留 `.lock`、機密追蹤與唯讀遠端檢查
   - `python scripts/check_skills.py --all`：檢核全部 32 顆技能 frontmatter、五處同步 SHA-256 一致性、五份全域規則（≤ 200 行）、README 對齊、範本語法與機密掃描
-  - `python scripts/sync_skills.py`（預設 `--dry-run`，確認後加 `--apply`）：安全同步至本機四處＋Google Drive 並保留 `~/.claude/skills/synced` 與 `.trash`
+  - `python scripts/sync_skills.py`（預設 `--dry-run`，確認後加 `--apply`）：安全同步至本機四處＋Google Drive 並保留 `~/.claude/skills/synced`、`.trash` 與這個 repo 沒有的技能（要刪得另外加 `--prune`）
   - `python -m unittest discover -s tests -v`：正反例與故意放錯自動化測試套件
 - **可複用範本套件**：
   - `templates/project-starter/`：SSOT 藍圖（`ANTIGRAVITY.md`＋`CLAUDE.md`/`AGENTS.md` 轉接）、`specs/需求.md`、`specs/規格.md`、`rubric.md`、`handoff.md`、`scripts/workspace_doctor.py`、`scripts/run_loop.py`（四道停止條件＋假工人自檢），以及 Claude 平台適配層 `.claude/`（`settings.json`、`stop_check.py` 防死鎖 Hook、`rubric-reviewer.md` 唯讀子代理、`rules/` 條件規則）

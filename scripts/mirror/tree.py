@@ -81,7 +81,7 @@ def sanitize_text(rel_posix: str, content: str, public_repo_url: str) -> str:
     # 4. In README.md, point clone URL to the public mirror repo
     if rel_posix == "README.md":
         updated = updated.replace(
-            "https://github.com/XiaoYuO3O/antigravity-agent-setup.git",
+            "https://github.com/XiaoYuO3O/agent-setup.git",
             public_repo_url,
         )
 

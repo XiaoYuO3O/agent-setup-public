@@ -24,7 +24,7 @@ def main() -> int:
         sys.stdout.reconfigure(encoding="utf-8")
 
     parser = argparse.ArgumentParser(
-        description="Deterministic rubric verifier for antigravity-agent-setup"
+        description="Deterministic rubric verifier for agent-setup"
     )
     parser.add_argument(
         "--root",

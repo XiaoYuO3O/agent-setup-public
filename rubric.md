@@ -1,4 +1,4 @@
-# `antigravity-agent-setup` 專案驗收條件表（Frozen Rubric）
+# `agent-setup` 專案驗收條件表（Frozen Rubric）
 
 > **狀態**：`FROZEN — 2026-11-27`（審查期間嚴禁私自放寬任何條目）
 > **核心鐵律**：所有硬檢核由程式回傳 Exit Code `0` 決定；軟檢核由獨立唯讀子代理（`rubric-grader`）先列路徑行號證據再判 `PASS / FAIL`。

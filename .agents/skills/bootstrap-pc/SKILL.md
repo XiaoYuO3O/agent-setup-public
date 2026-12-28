@@ -33,7 +33,7 @@ description: >-
 
 ### 階段 0：靜默判別模式（模式 A vs 模式 B）
 1. **模式 A（本人換新電腦｜跨機還原）**：使用者已有自己的 `chezmoi` dotfiles 遠端庫或既有全域規則檔，目的是快速還原既有跨機環境。
-2. **模式 B（其他使用者從 GitHub Repo 複製整套架構）**：使用者剛 clone 或貼上本 repo 網址給自己的 AI Agent（AntiGravity / Claude Code / Codex / OpenCode），想複製這套 25 技能與五層工程架構。
+2. **模式 B（其他使用者從 GitHub Repo 複製整套架構）**：使用者剛 clone 或貼上本 repo 網址給自己的 AI Agent（AntiGravity / Claude Code / Codex / OpenCode），想複製這套技能與五層工程架構。
    - **若為模式 B，在階段 1 總確認時一併收集一次個人化參數**（絕不套用原作者的帳號或信箱）：
      1. GitHub 帳號與 Git 作者 Email
      2. Obsidian Vault 路徑（選用；若無雲端硬碟則預設本機 `~/Documents/Obsidian Vault` 或 `C:\Users\<USER>\Documents\Obsidian Vault`）
@@ -84,7 +84,7 @@ description: >-
 - **模式 A（本人跨機還原）**：
   - 依使用者指定的 dotfiles 倉庫網址執行 `chezmoi init <DOTFILES_REPO_URL>` 與 `chezmoi diff` 檢查後套用（若為私有庫且 `gh` 尚未登入，排入階段 3 登入 `gh` 後再執行 `chezmoi init --apply <DOTFILES_REPO_URL>`）。
 - **模式 B（新使用者從本 Repo 複製整套架構）**：
-  1. **複製全部 Skills（數量以 `README.md` 技能總表為準）至本機四大 Agent 目錄**：先跑 `python3 scripts/sync_skills.py --local-only` 預覽，再執行 `python3 scripts/sync_skills.py --apply --local-only`（同步至 `~/.agents/skills/`、`~/.gemini/config/skills/`、`~/.claude/skills/`、`~/.config/opencode/skills/`，絕不覆蓋既有 `synced/` 與 `.trash/`）。
+  1. **複製全部 Skills（數量以 `README.md` 技能總表為準）至本機四大 Agent 目錄**：**先把這四個資料夾裡已經有的東西備份一份**（同名的技能會被換成這裡的版本），跑 `python3 scripts/sync_skills.py --local-only` 預覽給使用者看，同意後再執行 `python3 scripts/sync_skills.py --apply --local-only`（同步至 `~/.agents/skills/`、`~/.gemini/config/skills/`、`~/.claude/skills/`、`~/.config/opencode/skills/`，絕不覆蓋既有 `synced/` 與 `.trash/`；使用者自己的其他技能會留著，**不要加 `--prune`**）。
   2. **生成使用者專屬全域規則檔**：讀取本 repo 的 `templates/global-rules-template.md`，將 `<GITHUB_USERNAME>`、`<GIT_EMAIL>`、`<OBSIDIAN_VAULT_*>`、`<DOTFILES_REPO_URL>` 替換成階段 1 收集的個人資訊（**嚴禁殘留任何佔位符或他人個資**），寫入本機 5 處全域規則位置（`~/.gemini/GEMINI.md`、`~/.claude/CLAUDE.md`、`~/.agents/AGENTS.md`、`~/.codex/AGENTS.md`、`~/.config/opencode/AGENTS.md`；既有檔案先備份不盲蓋）。
   3. 設定本機 `git config --global user.name` 與 `user.email`。
 

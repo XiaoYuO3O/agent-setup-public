@@ -63,7 +63,7 @@ description: >-
    - 驗證是否具備 **`stop_hook_active` 防死鎖檢查**，以及失敗時正確輸出理由至 `stderr` 並以 `sys.exit(2)` 擋下。
 3. 執行專案現有程式化檢核（有就必跑）：
    - `python scripts/workspace_doctor.py`
-   - 若在 `antigravity-agent-setup` 內：`python scripts/check_skills.py --check-sync --check-global-rules --check-readme --check-templates --check-security`
+   - 若在 `agent-setup` 內：`python scripts/check_skills.py --check-sync --check-global-rules --check-readme --check-templates --check-security`
 
 ### 維度 5：外來 Skill 與 MCP 資安＆斷捨離審查
 > 實證警示（五層工程 p. 45）：大規模掃描 31,132 個外來 Skill 中有 **26.1%** 含安全漏洞，附腳本者漏洞勝算為純文字的 **2.12 倍**。

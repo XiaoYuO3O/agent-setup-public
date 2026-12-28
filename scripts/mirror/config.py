@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Set, Tuple
 
-DEFAULT_PUBLIC_REPO = "https://github.com/XiaoYuO3O/antigravity-agent-setup-public.git"
+DEFAULT_PUBLIC_REPO = "https://github.com/XiaoYuO3O/agent-setup-public.git"
 
 
 DEFAULT_BRANCH = "main"

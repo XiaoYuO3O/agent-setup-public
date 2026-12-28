@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic rubric verifier for antigravity-agent-setup (Python stdlib only).
+"""Deterministic rubric verifier for agent-setup (Python stdlib only).
 
 Checks rubric.md Hard Criteria H2-H6:
   - Default             : H2 (SKILL.md frontmatter, name==folder, non-empty description,

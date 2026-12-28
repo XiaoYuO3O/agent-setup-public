@@ -10,6 +10,7 @@ Syncs <repo>/.agents/skills/ to all 5 global skill locations:
 
 Defaults to --dry-run (read-only preview). Pass --apply to write changes.
 Never deletes ~/.claude/skills/synced or ~/.claude/skills/.trash.
+這個 repo 沒有的技能（使用者自己裝的）會留著並列出來；確定要刪才加 --prune。
 """
 
 from __future__ import annotations
@@ -75,9 +76,30 @@ def default_targets(local_only: bool = False) -> list[Path]:
     return targets
 
 
-def sync_to_target(source: Path, target: Path, apply: bool = False) -> dict[str, int]:
-    """Mirror skill directories from source into target while preserving PRESERVED_DIR_NAMES."""
-    stats = {"added": 0, "updated": 0, "removed": 0, "unchanged": 0}
+def unknown_skills(source: Path, target: Path) -> list[str]:
+    """目標資料夾裡有、這個 repo 沒有的技能。
+
+    Args:
+        source: 這個 repo 的技能資料夾。
+        target: 要同步過去的資料夾。
+
+    Returns:
+        技能名字，照字母排。
+    """
+    if not target.is_dir():
+        return []
+    known = {p.name for p in source.iterdir() if p.is_dir()} | PRESERVED_DIR_NAMES
+    return sorted(p.name for p in target.iterdir() if p.is_dir() and p.name not in known)
+
+
+def sync_to_target(
+    source: Path, target: Path, apply: bool = False, prune: bool = False
+) -> dict[str, int]:
+    """Mirror skill directories from source into target while preserving PRESERVED_DIR_NAMES.
+
+    不認得的技能預設留著：別人第一次裝這套時，那是他自己的東西，刪了救不回來。
+    """
+    stats = {"added": 0, "updated": 0, "removed": 0, "unchanged": 0, "kept": 0}
     src_skills = {
         p.name: p for p in source.iterdir() if p.is_dir() and p.name not in PRESERVED_DIR_NAMES
     }
@@ -85,15 +107,10 @@ def sync_to_target(source: Path, target: Path, apply: bool = False) -> dict[str,
     if apply:
         target.mkdir(parents=True, exist_ok=True)
 
-    # Remove stale files inside mirrored skills or stale skill dirs not in source (excluding preserved)
-    if target.is_dir():
-        for existing in list(target.iterdir()):
-            if existing.name in PRESERVED_DIR_NAMES:
-                continue
-            if existing.is_dir() and existing.name not in src_skills:
-                stats["removed"] += 1
-                if apply:
-                    shutil.rmtree(existing)
+    for name in unknown_skills(source, target):
+        stats["removed" if prune else "kept"] += 1
+        if apply and prune:
+            shutil.rmtree(target / name)
 
     for skill_name, src_skill_dir in sorted(src_skills.items()):
         dst_skill_dir = target / skill_name
@@ -155,6 +172,11 @@ def main() -> int:
         action="store_true",
         help="Sync only the 4 local Agent skill directories and skip Google Drive",
     )
+    parser.add_argument(
+        "--prune",
+        action="store_true",
+        help="連這個 repo 沒有的技能也刪掉（救不回來，先不加 --apply 看清單）",
+    )
     args = parser.parse_args()
 
     src = args.source.resolve()
@@ -165,11 +187,15 @@ def main() -> int:
     mode = "APPLY" if args.apply else "DRY-RUN"
     print(f"=== Skill Sync ({mode})｜來源：{src} ===")
     for tgt in default_targets(local_only=args.local_only):
-        s = sync_to_target(src, tgt, apply=args.apply)
+        unknown = unknown_skills(src, tgt)  # 同步前先記下來，刪掉後就列不出來了
+        s = sync_to_target(src, tgt, apply=args.apply, prune=args.prune)
         print(
             f"  -> {tgt}\n"
             f"     新增={s['added']} 更新={s['updated']} 移除={s['removed']} 未變={s['unchanged']}"
         )
+        if unknown:
+            fate = "會刪掉" if args.prune else "留著不動，確定要刪才加 --prune"
+            print(f"     不是這個 repo 的技能（{fate}）：{'、'.join(unknown)}")
     return 0
 
 
