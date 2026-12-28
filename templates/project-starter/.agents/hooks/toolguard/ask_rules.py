@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Tuple
 
+from .gitcmd import git_sub
 from .reasons import _I
 
 NETWORK_FORCE_ASK_PATTERNS: Tuple[Tuple[re.Pattern[str], str], ...] = (
@@ -116,8 +117,11 @@ NETWORK_FORCE_ASK_PATTERNS: Tuple[Tuple[re.Pattern[str], str], ...] = (
 
 
 GENERAL_FORCE_ASK_PATTERNS: Tuple[Tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"\bgit\s+push\b", _I), "推送至遠端倉庫前須人工確認。"),
-    (re.compile(r"\bgit\s+reset\s+--hard\b", _I), "硬重設 Git 狀態具破壞性，須人工確認。"),
+    (re.compile(git_sub("push"), _I), "推送至遠端倉庫前須人工確認。"),
+    (
+        re.compile(git_sub("reset") + r"[^\n;&|]*?\s--hard\b", _I),
+        "硬重設 Git 狀態具破壞性，須人工確認。",
+    ),
     (re.compile(r"\bgh\s+repo\s+create\b", _I), "建立遠端 GitHub 倉庫須人工確認名稱與權限。"),
     (re.compile(r"\bfirebase\s+deploy\b", _I), "部署至 Firebase 雲端須人工確認。"),
 )

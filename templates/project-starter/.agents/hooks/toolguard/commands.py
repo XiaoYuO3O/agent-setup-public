@@ -22,7 +22,7 @@ SHELL_META_CHARS = (";", "&", "|", "`", "$(", ">", "<", "\n", "\r")
 SAFE_VERIFY_CMD_RE = re.compile(
     r"^(?:"
     r"python3?\s+scripts/workspace_doctor\.py(?:\s|$)"
-    r"|python3?\s+scripts/check_[A-Za-z0-9_.\-/]*(?:\s|$)"
+    r"|python3?\s+scripts/check_[A-Za-z0-9_\-]+\.py(?:\s|$)"
     r"|python3?\s+-m\s+unittest(?:\s|$)"
     r"|pytest(?:\s|$)"
     r")"
@@ -76,6 +76,7 @@ def _evaluate_command_tool(
 
     if (
         not network_only
+        and ".." not in cmd  # 免得用 scripts/check_/../別的檔.py 混過去
         and not any(meta in cmd for meta in SHELL_META_CHARS)
         and SAFE_VERIFY_CMD_RE.match(cmd)
     ):

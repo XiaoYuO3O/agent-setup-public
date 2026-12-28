@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Tuple
 
+from .gitcmd import FORCE_ARGUMENT, git_sub
 from .reasons import _I, P2P_REASON, SCAN_REASON, SERVICE_START_REASON
 
 # STUST campus DNS (DHCP-assigned); override with CAMPUS_DNS_SERVERS for other campuses.
@@ -13,7 +14,7 @@ CAMPUS_DNS_DEFAULT = ("120.117.2.1", "120.117.2.2")
 
 DENY_CMD_PATTERNS: Tuple[Tuple[re.Pattern[str], str], ...] = (
     (
-        re.compile(r"\bgit\s+push\b[^\n;&|]*(?:\s--force\b|\s-f\b|\s\+[^\s+])", _I),
+        re.compile(git_sub("push") + r"[^\n;&|]*?" + FORCE_ARGUMENT, _I),
         "禁止執行強制推送（git push --force / -f / +refspec）。",
     ),
     (

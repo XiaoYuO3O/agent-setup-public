@@ -47,7 +47,7 @@ def _is_sensitive_filename(file_path: Path) -> Optional[str]:
 
 
 def _resolve_under_root(raw_path: str, project_root: Path) -> Tuple[Path, bool]:
-    p = Path(raw_path)
+    p = Path(raw_path).expanduser()  # ~/ 開頭是家目錄，不是專案裡叫「~」的資料夾
     if not p.is_absolute():
         p = project_root / p
     resolved = p.resolve()

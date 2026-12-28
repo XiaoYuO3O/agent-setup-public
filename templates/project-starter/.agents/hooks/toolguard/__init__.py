@@ -10,7 +10,8 @@ File tools
   WSL mirrored/bridged/firewall=false/vmSwitch and external nameservers are denied.
 
 Commands (campus network policy, see templates/campus-network-tailscale-guard.md)
-- deny: git push --force, rm -rf /, Tailscale exit node (advertise or use), subnet
+- deny: git push --force in any form (-f, -uf, +refspec, git -C . push --force),
+  rm -rf /, Tailscale exit node (advertise or use), subnet
   routes and funnel; turning the firewall off or default-allow inbound; inbound allow
   rules not bound to Tailscale (or Private); enabling the Remote Desktop / file
   sharing / network discovery / OpenSSH rule groups; disabling CampusGuard-* rules;
@@ -59,6 +60,7 @@ Hook commands
     event.py          讀 Hook 傳進來的內容，找出路徑、指令和新內容。
     files.py          讀寫檔案的檢查：機密檔、唯讀資料夾、門禁設定。
     firewall.py       防火牆規則的檢查。
+    gitcmd.py         認得 git 指令，中間夾了全域選項也算。
     network_files.py  寫入網路設定檔的檢查。
     ping.py           Ping 對象和次數的檢查。
     ports.py          連接埠轉送和容器對外連接埠的檢查。
