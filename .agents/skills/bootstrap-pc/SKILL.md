@@ -4,7 +4,7 @@ description: >-
   One-stop cross-platform (Windows & macOS Intel/Apple Silicon) environment bootstrapper
   supporting two scenarios: (Mode A) restoring your own setup on a new computer via
   chezmoi dotfiles, and (Mode B) cloning and replicating this entire AI Agent architecture
-  (25 skills, Five-Layer Engineering templates, and personalized global rules) for any new
+  (all skills, Five-Layer Engineering templates, and personalized global rules) for any new
   user directly from this GitHub repo. Performs a single consolidated read-only audit,
   presents a menu of core required tools (git, python 3.10+, uv, node/npm, gh) plus
   per-skill optional packages for one-time selection, batch-installs selected missing tools,
@@ -80,11 +80,11 @@ description: >-
   - 選配（依勾選）：`brew install chezmoi`、`brew install --cask obsidian`、`npm install -g firebase-tools`、`brew install supabase/tap/supabase`、`uv pip install python-pptx Pillow`、`brew install --cask libreoffice`、`brew install ollama`。
   - **Intel Mac (`x86_64`) 關鍵避坑（勾選 3 時）**：強制執行 `uv tool install --with "cryptography<45" notebooklm-mcp-cli`（Apple Silicon `arm64` 直接 `uv tool install notebooklm-mcp-cli`）。
 
-#### 2. 安裝全域規則與 25 顆跨 Agent Skills（依模式分流）
+#### 2. 安裝全域規則與全部跨 Agent Skills（依模式分流）
 - **模式 A（本人跨機還原）**：
   - 依使用者指定的 dotfiles 倉庫網址執行 `chezmoi init <DOTFILES_REPO_URL>` 與 `chezmoi diff` 檢查後套用（若為私有庫且 `gh` 尚未登入，排入階段 3 登入 `gh` 後再執行 `chezmoi init --apply <DOTFILES_REPO_URL>`）。
 - **模式 B（新使用者從本 Repo 複製整套架構）**：
-  1. **複製 25 顆 Skills 至本機四大 Agent 目錄**：先跑 `python3 scripts/sync_skills.py --local-only` 預覽，再執行 `python3 scripts/sync_skills.py --apply --local-only`（同步至 `~/.agents/skills/`、`~/.gemini/config/skills/`、`~/.claude/skills/`、`~/.config/opencode/skills/`，絕不覆蓋既有 `synced/` 與 `.trash/`）。
+  1. **複製全部 Skills（數量以 `README.md` 技能總表為準）至本機四大 Agent 目錄**：先跑 `python3 scripts/sync_skills.py --local-only` 預覽，再執行 `python3 scripts/sync_skills.py --apply --local-only`（同步至 `~/.agents/skills/`、`~/.gemini/config/skills/`、`~/.claude/skills/`、`~/.config/opencode/skills/`，絕不覆蓋既有 `synced/` 與 `.trash/`）。
   2. **生成使用者專屬全域規則檔**：讀取本 repo 的 `templates/global-rules-template.md`，將 `<GITHUB_USERNAME>`、`<GIT_EMAIL>`、`<OBSIDIAN_VAULT_*>`、`<DOTFILES_REPO_URL>` 替換成階段 1 收集的個人資訊（**嚴禁殘留任何佔位符或他人個資**），寫入本機 5 處全域規則位置（`~/.gemini/GEMINI.md`、`~/.claude/CLAUDE.md`、`~/.agents/AGENTS.md`、`~/.codex/AGENTS.md`、`~/.config/opencode/AGENTS.md`；既有檔案先備份不盲蓋）。
   3. 設定本機 `git config --global user.name` 與 `user.email`。
 
@@ -107,7 +107,7 @@ description: >-
 ### 階段 4：一次唯讀總驗收 ➔ 無縫銜接 `rdq` 與 `init-project`（必做）
 1. 驗證所有已勾選工具版本號、`gh auth status`（及已勾選服務的登入狀態），並在本 repo 跑 `python3 scripts/check_skills.py --check-global-rules` 確認規則與技能到位。
 2. 輸出完工驗收表，並明確提醒兩件事：
-   - **完全關閉並重啟一次 AntiGravity / Claude**，讓剛寫入的 MCP 與 25 顆 `/skills` 正式生效。
+   - **完全關閉並重啟一次 AntiGravity / Claude**，讓剛寫入的 MCP 與全部 `/skills` 正式生效。
    - **立即可開始第一個專案閉環**：
      1. 說「**用 RDQ 幫我規劃 `<你的想法>`**」→ 產出規格卡（含輕量／完整規模分級）與凍結版 `rubric.md`。
      2. 確認定案後說「**初始化專案**」→ `init-project` 自動建好本機 `~/Projects/` 倉庫、私有 GitHub `main` 與專案駕駛艙！

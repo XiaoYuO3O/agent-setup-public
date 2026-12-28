@@ -1,0 +1,12 @@
+{
+  "my-project": {
+    "path": "~/Projects/my-project",
+    "checks": [
+      "python scripts/workspace_doctor.py --offline --block-only",
+      "venv -m pytest -q"
+    ],
+    "python": "~/Projects/my-project/.venv/Scripts/python.exe",
+    "env": {"QT_QPA_PLATFORM": "offscreen"},
+    "timeout": 600
+  }
+}

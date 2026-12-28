@@ -1,0 +1,64 @@
+"""在 Obsidian 專案駕駛艙的進度段加一行。"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from pathlib import Path
+
+from .errors import StopError
+from .settings import IS_MAC, NOTES
+from .textfile import TextFile
+
+MAX_ITEMS = 30
+DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def locate(root: Path, vault: Path) -> Path | None:
+    """找這個專案的駕駛艙。
+
+    Args:
+        root: 專案資料夾。
+        vault: Obsidian 庫。
+
+    Returns:
+        駕駛艙的位置，找不到是 None。
+    """
+    conf = root / "docs/map.config.json"
+    if not conf.is_file():
+        return None
+    path = vault / NOTES / (json.loads(conf.read_text(encoding="utf-8"))["cockpit"] + ".md")
+    return path if path.is_file() else None
+
+
+def add_line(path: Path, title: str, day: str, note: str, backup: Path) -> int:
+    """在進度段加一行，放在日期比較新的那一頭；原檔先留一份。
+
+    Args:
+        path: 駕駛艙的位置。
+        title: 這次做了什麼。
+        day: 日期。
+        note: 括號裡的補充，例如提交號。
+        backup: 放原檔的資料夾。
+
+    Returns:
+        進度段現在有幾條。
+
+    Raises:
+        StopError: 找不到進度段落。
+    """
+    doc = TextFile(path)
+    section = doc.section(lambda head: bool(re.search("進度|里程碑|目前狀態", head)))
+    if not section:
+        raise StopError(f"{path.name} 找不到進度段落")
+    items = doc.items(*section)
+    dates = [m[0] for i, _ in items if (m := DATE.search(doc.lines[i]))]
+    newest_first = len(dates) > 1 and dates[0] > dates[-1]
+    at = section[0] + 1 if not items else items[0][0] if newest_first else items[-1][1]
+    box = "[x] " if any("[x]" in doc.lines[i] for i, _ in items) else ""
+    doc.insert(at, [f"- {box}**{day} ({'Mac' if IS_MAC else 'Win'})**：{title}（{note}）"])
+    backup.mkdir(parents=True, exist_ok=True)
+    (backup / f"{time.strftime('%Y%m%d-%H%M%S')} {path.name}").write_bytes(doc.original)
+    doc.save()
+    return len(items) + 1

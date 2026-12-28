@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -127,6 +128,18 @@ def run_doctor(root: Path, offline: bool = False, min_lock_age: float = 30.0) ->
             )
         else:
             rep.ok.append("Git 追蹤清單未含 .env / 私鑰 / 憑證檔")
+
+    doc_map = resolved / "scripts" / "doc_map.py"
+    if doc_map.is_file() and (resolved / "docs" / "map.config.json").is_file():
+        proc = subprocess.run(
+            [sys.executable, str(doc_map), "--check"],
+            capture_output=True, encoding="utf-8", errors="replace",
+            env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=60,
+        )
+        if proc.returncode == 0:
+            rep.ok.append("文件地圖檢查通過（每份 .md 都有登記）")
+        else:
+            rep.block.append(f"文件地圖檢查未過：\n{(proc.stdout + proc.stderr).strip()}")
 
     code, status_short = _git(resolved, "status", "-sb")
     if code == 0:

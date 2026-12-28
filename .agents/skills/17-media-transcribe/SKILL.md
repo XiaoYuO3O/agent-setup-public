@@ -9,8 +9,9 @@ description: >-
   Use when the user asks to transcribe video/audio, generate subtitles or transcripts for an Agent
   to scan, batch-process recordings, or burn/mux subtitles ("轉字幕", "產生字幕", "配字幕",
   "上字幕", "影音轉逐字稿", "影片轉文字", "讓 agent 掃影片", "音檔轉文字", "batch transcribe").
-  Don't use for AI short video generation (use 16-ai-video), slide decks (use 15-slides), or
-  fetching existing YouTube captions directly (use yt-dlp).
+  Don't use for AI short video generation (use 16-ai-video), slide decks (use 15-slides),
+  fetching existing YouTube captions directly (use yt-dlp), or live bot-free meeting
+  recording/querying (use 19-anarlog).
 ---
 
 # 本機離線影音轉字幕與逐字稿（`17-media-transcribe`）
@@ -24,6 +25,7 @@ description: >-
   - 生成 AI 短片、寫短劇劇本、Google Flow 製片 → 使用 `16-ai-video`
   - 製作簡報或講稿 → 使用 `15-slides`
   - 下載已有字幕的 YouTube 公開影片字幕 → 優先直接用 `yt-dlp`
+  - 無 Bot 即時會議錄音、講者分離與查詢既有會議筆記／摘要／行動項 → 使用 `19-anarlog`
 
 ---
 

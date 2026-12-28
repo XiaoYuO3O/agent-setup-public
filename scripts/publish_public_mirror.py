@@ -21,7 +21,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 DEFAULT_PUBLIC_REPO = "https://github.com/XiaoYuO3O/antigravity-agent-setup-public.git"
 DEFAULT_BRANCH = "main"
@@ -30,10 +30,30 @@ DEFAULT_BRANCH = "main"
 EXCLUDED_REL_PATHS = {
     "handoff.md",
     "specs",  # internal RDQ specs may cite real names / private context (2026-12-21)
+    "docs/agent-tasks",  # cross-agent task cards carry the same internal context (2026-12-24)
+    # private document map, handoff history and archive (2026-12-28)
+    "handoff-歷史.md",
+    "docs/MAP.md",
+    "docs/MAP.svg",
+    "docs/map.config.json",
+    "docs/archive",
+    "scripts/doc_map.py",
+    "tests/test_doc_map.py",
     ".git",
     ".claude",
     ".DS_Store",
 }
+# Shared tooling that must be present in every public snapshot (2026-12-28)
+REQUIRED_REL_PATHS = (
+    ".agents/skills/end-work/SKILL.md",
+    ".agents/skills/end-work/scripts/wrap.py",
+    ".agents/skills/end-work/scripts/wrapup/__init__.py",
+    ".agents/skills/end-work/scripts/ruff.toml",
+    ".agents/skills/end-work/references/projects.example.json",
+    ".agents/skills/end-work/references/manual-steps.md",
+    "tests/test_wrapup_flow.py",
+    "tests/test_wrapup_phone.py",
+)
 EXCLUDED_DIR_NAMES = {".git", "__pycache__", ".pytest_cache", ".mypy_cache", "node_modules"}
 EXCLUDED_FILE_NAMES = {".DS_Store", "Thumbs.db"}
 
@@ -95,6 +115,25 @@ def copy_clean_tree(src_root: Path, dst_root: Path) -> Tuple[int, List[str]]:
     """Copy repo files into dst_root while excluding private files and caches."""
     copied = 0
     excluded: List[str] = []
+    ignore_names = shutil.ignore_patterns(
+        "__pycache__",
+        "*.pyc",
+        ".DS_Store",
+        "Thumbs.db",
+        ".env",
+        ".env.*",
+        "projects.json",  # private project list belongs in ~/.wrapup, never in a repo
+    )
+
+    def ignore(dir_path: str, names: List[str]) -> Set[str]:
+        ignored = set(ignore_names(dir_path, names))
+        rel_dir = Path(dir_path).relative_to(src_root)
+        for name in names:
+            nested = (rel_dir / name).as_posix()
+            if nested in EXCLUDED_REL_PATHS:
+                ignored.add(name)
+                excluded.append(nested)
+        return ignored
 
     for item in sorted(src_root.iterdir()):
         rel = item.name
@@ -104,18 +143,7 @@ def copy_clean_tree(src_root: Path, dst_root: Path) -> Tuple[int, List[str]]:
 
         target = dst_root / rel
         if item.is_dir():
-            shutil.copytree(
-                item,
-                target,
-                ignore=shutil.ignore_patterns(
-                    "__pycache__",
-                    "*.pyc",
-                    ".DS_Store",
-                    "Thumbs.db",
-                    ".env",
-                    ".env.*",
-                ),
-            )
+            shutil.copytree(item, target, ignore=ignore)
             for sub in target.rglob("*"):
                 if sub.is_file():
                     copied += 1
@@ -339,6 +367,18 @@ def publish_snapshot(
         return {"status": "pushed", "commit": commit_sha}
 
 
+def find_missing_required(staged_dir: Path) -> list[str]:
+    """列出公開快照裡缺少的必帶檔案。
+
+    Args:
+        staged_dir: 已經整理好、準備發布的資料夾。
+
+    Returns:
+        缺少的相對路徑，都在就是空的。
+    """
+    return [rel for rel in REQUIRED_REL_PATHS if not (staged_dir / rel).is_file()]
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Build and publish a sanitized public mirror snapshot (defaults to --dry-run)."
@@ -404,6 +444,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"Sanitized ({len(modified)} files):")
         for rel in modified:
             print(f"  - {rel}")
+
+        missing = find_missing_required(staged_dir)
+        if missing:
+            print("\n[阻擋] 公開快照缺少必帶的檔案，已中止發布：", file=sys.stderr)
+            for rel in missing:
+                print(f"  - {rel}", file=sys.stderr)
+            return 2
 
         # 1. Strict PII & secret leak guard
         leaks = run_leak_guard(staged_dir)
