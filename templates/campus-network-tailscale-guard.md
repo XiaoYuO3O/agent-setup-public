@@ -105,7 +105,7 @@ localhostForwarding=true
 | 層級 | 對應檔案 | 強制力 | 攔截範圍 |
 | :--- | :--- | :--- | :--- |
 | **常駐全域規則** | 五處全域規則檔（`GEMINI.md` / `CLAUDE.md` / `AGENTS.md`）與 `.claude/rules/campus-network-guard.md` | 引導層 | 校規依據、紅線、Ping 方式、WSL 使用條件 |
-| **AntiGravity 硬門禁** | `~/.gemini/config/hooks.json` ＋ `hooks/pre_tool_guard.py --network-only`（及專案 `.agents/hooks/pre_tool_guard.py`） | 程式化 `deny` / `force_ask` | 見下方清單 |
+| **AntiGravity 硬門禁** | `~/.gemini/config/hooks.json` ＋ `hooks/pre_tool_guard.py --network-only`（及專案 `.agents/hooks/pre_tool_guard.py`；規則在旁邊的 `toolguard/`，複製時兩個一起） | 程式化 `deny` / `force_ask` | 見下方清單 |
 | **Claude Code 硬門禁** | `~/.claude/settings.json`（`deny → ask`）＋ PreToolUse Hook `~/.claude/hooks/pre_tool_guard.py --network-only --claude` | `deny` / `ask` | 與 AntiGravity 同一支腳本（另檢查寫入 `.wslconfig`／`wsl.conf`／`resolv.conf` 的內容） |
 | **自動化回歸測試** | `tests/test_harness_verification.py` | Exit Code `0` | 危險指令必被攔、合規指令不誤擋、Claude Code 轉接格式正確 |
 

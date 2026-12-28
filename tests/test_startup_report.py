@@ -361,6 +361,11 @@ class MarkdownTest(unittest.TestCase):
         (section,) = self.read("## 甲\n| a | b |\n| :-- | --- |\n| 1 | 2 |\n一段話\n---\n")
         self.assertEqual(["| a | b |", "| 1 | 2 |", "一段話"], section.entries)
 
+    def test_a_format_hint_is_not_an_open_item(self) -> None:
+        """範本留著的「無（若有，必寫…）」是格式說明，不是一件事。"""
+        section = self.read("## 甲\n- 無（若有，必寫明等誰）\n- 等老師回信\n")[0]
+        self.assertEqual(["等老師回信"], [x.lstrip("- ") for x in section.active])
+
     def test_empty_only_when_it_says_none(self) -> None:
         """只有「無」才算沒有；後面有說明就要列出來。"""
         for text, empty in {

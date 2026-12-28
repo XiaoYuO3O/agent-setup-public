@@ -61,6 +61,10 @@ def _discover_default_commands(project_root: Path) -> List[List[str]]:
     if doctor.is_file():
         commands.append([sys.executable, str(doctor), "--offline", "--block-only"])
 
+    doc_map = scripts_dir / "doc_map.py"
+    if doc_map.is_file() and (project_root / "docs" / "map.config.json").is_file():
+        commands.append([sys.executable, str(doc_map), "--check"])
+
     for checker in sorted(scripts_dir.glob("check_*.py")):
         if checker.is_file():
             commands.append([sys.executable, str(checker)])

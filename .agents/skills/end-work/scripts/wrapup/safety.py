@@ -89,20 +89,35 @@ def scan_history(root: Path, guard: Guard) -> None:
     Raises:
         StopError: 歷史裡有不能上傳的東西。訊息只寫檔名和原因，不印出內容。
     """
-    # --text：git 當成二進位的檔也要逐行看；-m：合併時才加進來的內容也要看
-    plain = ("--text", "--no-color", "--no-ext-diff", "--no-textconv", "--no-prefix")
-    log = gitrepo.git(root, "log", "-p", "-m", "--format=", *plain, "HEAD")
     found: dict[str, set[str]] = {}
-    name = ""
-    for line in log.replace("\0", "").split("\n"):
-        if line.startswith("+++ "):
+
+    def look(name: str, text: str) -> None:
+        reasons = set(guard.reasons(text))
+        if SECRET.search(text):
+            reasons.add("疑似金鑰")
+        found.setdefault(name, set()).update(reasons)
+
+    # --root、-m：第一個提交和合併時才加進來的內容也要看；--no-renames：改名前後的檔名都要看
+    every = ("log", "--root", "-m", "--no-renames", "--no-color")
+    for name in gitrepo.git(root, *every, "--format=", "--name-only", "-z", "HEAD").split("\0"):
+        name = name.strip("\n")
+        if BANNED_DIR.search(name) or BANNED_SUFFIX.search(name) or ENV_FILE.search(name):
+            found.setdefault(name, set()).add("這類檔案不進 Git")
+        look(name, f"{name} {name.replace('.', ' ')}")  # 副檔名的點會讓號碼比對不到
+    look("提交訊息", gitrepo.git(root, "log", "--format=%B", "HEAD"))
+    # --text：git 當成二進位的檔也要逐行看
+    plain = ("--text", "--no-ext-diff", "--no-textconv", "--no-prefix")
+    name, in_header = "", False
+    for line in gitrepo.git(root, *every, "-p", "--format=", *plain, "HEAD").split("\n"):
+        line = line.replace("\0", "")  # UTF-16 的檔每個字中間有 NUL
+        if line.startswith("diff --git "):
+            in_header = True
+        elif line.startswith("@@"):
+            in_header = False
+        elif in_header and line.startswith("+++ "):
             name = line[4:].strip().strip('"')
-            if BANNED_DIR.search(name) or BANNED_SUFFIX.search(name) or ENV_FILE.search(name):
-                found.setdefault(name, set()).add("這類檔案不進 Git")
-        elif line.startswith("+"):
-            if SECRET.search(line):
-                found.setdefault(name, set()).add("疑似金鑰")
-            found.setdefault(name, set()).update(guard.reasons(line))
+        elif not in_header and line.startswith("+"):
+            look(name, line)
     if bad := {name: reasons for name, reasons in found.items() if reasons}:
         lines = [f"{name}（{'、'.join(sorted(reasons))}）" for name, reasons in sorted(bad.items())]
         raise StopError("以前的提交裡有不能上傳的東西，沒有推送：\n  " + "\n  ".join(lines))

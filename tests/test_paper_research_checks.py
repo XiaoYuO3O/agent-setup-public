@@ -14,10 +14,12 @@ import importlib.util
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
@@ -46,8 +48,14 @@ def _cli(script: Path, *args: str, cwd: Path | None = None) -> subprocess.Comple
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
     return subprocess.run(
         [sys.executable, "-X", "utf8", str(script), *args],
-        cwd=str(cwd) if cwd else None, capture_output=True, text=True,
-        encoding="utf-8", errors="replace", env=env, timeout=120, check=False,
+        cwd=str(cwd) if cwd else None,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        env=env,
+        timeout=120,
+        check=False,
     )
 
 
@@ -69,7 +77,7 @@ class TestCheckRaw(unittest.TestCase):
     def test_each_rule_reports_its_own_message(self) -> None:
         for name, mutate, want_code, want_msg, overrides in check_raw.self_test_cases():
             with self.subTest(rule=name):
-                code, out = check_raw._run_case(mutate, check_raw.replace(check_raw.Config(), **overrides))
+                code, out = check_raw._run_case(mutate, replace(check_raw.Config(), **overrides))
                 self.assertEqual(code, want_code, out)
                 self.assertIn(want_msg, out)
 
@@ -92,7 +100,9 @@ class TestCheckRaw(unittest.TestCase):
             raw = Path(tmp) / "research" / "antigravity_raw"
             raw.mkdir(parents=True)
             for d in ("D1", "D2"):  # 只放兩個維度：不帶參數時不要求 D3 之後
-                (raw / f"{d}.json").write_text(json.dumps(check_raw._good_dim(d), ensure_ascii=False), encoding="utf-8")
+                (raw / f"{d}.json").write_text(
+                    json.dumps(check_raw._good_dim(d), ensure_ascii=False), encoding="utf-8"
+                )
             r = _cli(CHECK_RAW, cwd=Path(tmp))
             self.assertEqual(r.returncode, 0, r.stdout)
             bad = check_raw._good_dim("D2")
@@ -103,17 +113,19 @@ class TestCheckRaw(unittest.TestCase):
             self.assertIn("D2:D2-1 url 須為 http(s)", r.stdout)
 
     def test_mutated_checker_makes_self_test_fail(self) -> None:
-        with mock.patch.object(check_raw, "LICENSED_TYPES", set()):
-            code, out = _quiet(check_raw.self_test)
+        with mock.patch("rawcheck.check.LICENSED_TYPES", set()):
+            code, out = _quiet(lambda: check_raw.self_test(check_raw.main))
         self.assertEqual(code, 1)
         self.assertIn("NG  授權缺欄位", out)
-        with mock.patch.object(check_raw, "DATE_RE", check_raw.re.compile(r".*")):
-            code, out = _quiet(check_raw.self_test)
+        with mock.patch("rawcheck.check.DATE_RE", re.compile(r".*")):
+            code, out = _quiet(lambda: check_raw.self_test(check_raw.main))
         self.assertEqual(code, 1)
         self.assertIn("NG  查閱日格式", out)
 
     def test_codes_dims_and_profiles(self) -> None:
-        self.assertEqual(check_raw.parse_codes("S1-S3,R1-2,M9"), {"S1", "S2", "S3", "R1", "R2", "M9"})
+        self.assertEqual(
+            check_raw.parse_codes("S1-S3,R1-2,M9"), {"S1", "S2", "S3", "R1", "R2", "M9"}
+        )
         with self.assertRaises(ValueError):
             check_raw.parse_codes("S3-S1")
         self.assertEqual(check_raw.parse_dims("3"), ["D1", "D2", "D3"])
@@ -149,14 +161,14 @@ class TestBibCheck(unittest.TestCase):
     def test_no_args_never_goes_online(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             bib_check._write_raw(Path(tmp), bib_check._fake_sources())
-            with mock.patch.object(bib_check, "get", side_effect=AssertionError("不帶參數不得連網")):
+            with mock.patch("bibcheck.sources.get", side_effect=AssertionError("不帶參數不得連網")):
                 code, out = _quiet(lambda: bib_check.main([], cwd=Path(tmp)))
             self.assertEqual(code, 0, out)
             self.assertIn("還沒核對", out)
 
     def test_mutated_checker_makes_self_test_fail(self) -> None:
-        with mock.patch.object(bib_check, "TITLE_MIN", 0.0):
-            code, out = _quiet(bib_check.self_test)
+        with mock.patch("bibcheck.compare.TITLE_MIN", 0.0):
+            code, out = _quiet(lambda: bib_check.self_test(bib_check.main))
         self.assertEqual(code, 1)
         self.assertIn("NG  標題不符", out)
 

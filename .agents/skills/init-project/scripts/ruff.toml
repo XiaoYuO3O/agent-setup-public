@@ -1,0 +1,11 @@
+# 依實驗室的寫法規範：行長 100、snake_case／PascalCase／UPPER_CASE、Google 格式說明
+line-length = 100
+target-version = "py39"
+
+[lint]
+select = ["E", "F", "W", "I", "N", "D"]
+# D415：說明用中文句號結尾；D107：建構式的說明寫在類別上
+ignore = ["D415", "D107"]
+
+[lint.pydocstyle]
+convention = "google"

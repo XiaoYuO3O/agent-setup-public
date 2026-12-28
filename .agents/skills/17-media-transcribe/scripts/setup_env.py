@@ -56,7 +56,23 @@ def _run(cmd: list[str]) -> int:
     return subprocess.run(cmd, check=False).returncode
 
 
-def main(argv: list[str] | None = None) -> int:
+# 在新環境裡跑，確認套件和顯示卡驅動都載得進來
+VERIFY_CODE = (
+    "import os, sys, site\n"
+    "from pathlib import Path\n"
+    "if sys.platform == 'win32':\n"
+    "    roots = [Path(sys.prefix), *(Path(p) for p in site.getsitepackages())]\n"
+    "    for r in roots:\n"
+    "        for d in sorted(r.glob('nvidia/*/bin')):\n"
+    "            if d.is_dir():\n"
+    "                os.add_dll_directory(str(d))\n"
+    "                os.environ['PATH'] = str(d) + os.pathsep + os.environ.get('PATH', '')\n"
+    "import ctranslate2, faster_whisper, opencc\n"
+    "print('faster_whisper OK; cuda_devices =', ctranslate2.get_cuda_device_count())\n"
+)
+
+
+def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Install isolated uv venv for 17-media-transcribe."
     )
@@ -83,7 +99,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Remove existing venv and recreate from scratch.",
     )
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _build_parser().parse_args(argv)
 
     uv_bin = shutil.which("uv")
     if not uv_bin:
@@ -124,20 +144,7 @@ def main(argv: list[str] | None = None) -> int:
         print("[錯誤] 安裝 Python 套件失敗。", file=sys.stderr)
         return 1
 
-    verify_code = (
-        "import os, sys, site\n"
-        "from pathlib import Path\n"
-        "if sys.platform == 'win32':\n"
-        "    roots = [Path(sys.prefix), *(Path(p) for p in site.getsitepackages())]\n"
-        "    for r in roots:\n"
-        "        for d in sorted(r.glob('nvidia/*/bin')):\n"
-        "            if d.is_dir():\n"
-        "                os.add_dll_directory(str(d))\n"
-        "                os.environ['PATH'] = str(d) + os.pathsep + os.environ.get('PATH', '')\n"
-        "import ctranslate2, faster_whisper, opencc\n"
-        "print('faster_whisper OK; cuda_devices =', ctranslate2.get_cuda_device_count())\n"
-    )
-    if _run([str(py_exe), "-c", verify_code]) != 0:
+    if _run([str(py_exe), "-c", VERIFY_CODE]) != 0:
         print("[錯誤] 套件安裝後匯入驗證失敗。", file=sys.stderr)
         return 1
 

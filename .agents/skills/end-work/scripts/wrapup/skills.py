@@ -9,7 +9,7 @@ from typing import Callable
 from . import chezmoi, gitrepo, safety
 from .errors import StopError
 from .privacy import Guard
-from .process import run_python
+from .process import batches, run_python
 from .settings import Project
 
 Say = Callable[[str], None]
@@ -39,7 +39,8 @@ def _add_to_chezmoi(
         raise StopError("dotfiles 落後遠端，或有還沒提交的東西，先處理掉再同步")
     if not safety.is_private(source):
         raise StopError("dotfiles 不是私有 repo（或查不到），不推")
-    chezmoi.call("add", *map(str, files))
+    for batch in batches(files):
+        chezmoi.call("add", *map(str, batch))
     changed = gitrepo.changed(source)
     if not changed:
         say("  chezmoi：沒有變動")

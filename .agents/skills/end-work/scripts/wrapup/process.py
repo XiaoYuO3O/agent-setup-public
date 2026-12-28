@@ -7,13 +7,15 @@ import signal
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import IO
+from typing import IO, TypeVar
 
 from .settings import UTF8
 
 IS_WINDOWS = os.name == "nt"
+T = TypeVar("T")
 
 
 @dataclass
@@ -120,3 +122,17 @@ def run_python(
     """
     done = run([sys.executable, str(script), *args], cwd, timeout)
     return done.code, done.text
+
+
+def batches(items: Sequence[T], size: int = 100) -> Iterator[Sequence[T]]:
+    """分批；Windows 的一行指令有長度上限，檔案太多時一次放不下。
+
+    Args:
+        items: 要分批的東西。
+        size: 一批最多幾個。
+
+    Yields:
+        一批一批的內容。
+    """
+    for start in range(0, len(items), size):
+        yield items[start : start + size]

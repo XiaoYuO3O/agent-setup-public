@@ -1,0 +1,15 @@
+{
+  "max_file_lines": 400,
+  "max_test_lines": 600,
+  "max_function_lines": 80,
+  "max_inline_lines": 30,
+  "exclude": [
+    "/data",
+    "/models",
+    "/build",
+    "/dist",
+    "vendor",
+    "node_modules"
+  ],
+  "known": {}
+}

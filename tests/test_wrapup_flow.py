@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -220,14 +221,16 @@ class FlowTest(unittest.TestCase):
         self.write("b.txt", secret)
         self.assert_stops("金鑰", everything=True)
 
+    def listing(self) -> Path:
+        """只有「王小明」的名單。"""
+        entry = {"len": 3, "sha256": hashlib.sha256("王小明".encode()).hexdigest()}
+        path = self.tmp / "names.json"
+        path.write_text(json.dumps({"entries": [entry]}), encoding="utf-8")
+        return path
+
     def test_listed_name_is_blocked_everywhere(self) -> None:
         """名單上的名字不能進檔案，也不能進摘要。"""
-        import hashlib
-
-        entry = {"len": 3, "sha256": hashlib.sha256("王小明".encode()).hexdigest()}
-        listing = self.tmp / "names.json"
-        listing.write_text(json.dumps({"entries": [entry]}), encoding="utf-8")
-        self.project.name_hashes = listing
+        self.project.name_hashes = self.listing()
         self.write("a.txt", "謝謝王小明")
         self.assert_stops("名單", everything=True)
         (self.root / "a.txt").unlink()

@@ -42,6 +42,8 @@
       "Bash(dhcpd*)"
     ],
     "ask": [
+      "Edit(scripts/structure.config.json)",
+      "Write(scripts/structure.config.json)",
       "Bash(git push*)",
       "Bash(git reset --hard*)",
       "Bash(gh repo create*)",
@@ -87,7 +89,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python .claude/hooks/stop_check.py"
+            "command": "python \"${CLAUDE_PROJECT_DIR}/.claude/hooks/stop_check.py\""
           }
         ]
       }

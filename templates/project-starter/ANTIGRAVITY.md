@@ -1,6 +1,6 @@
 # ANTIGRAVITY.md（專案單一事實源藍圖｜嚴守 ≤ 200 行）
 
-> 本檔案只放**慢變動的專案固定規則**；動態進度與交接狀態請讀 `handoff.md`，驗收門檻請讀 `rubric.md`。
+> 本檔案只放**慢變動的專案固定規則**；動態進度與交接狀態請讀 `handoff.md`，驗收門檻請讀 `rubric.md`，找文件先看 `docs/MAP.md`。
 
 ## 1. 專案簡介
 - **專案名稱**：`<專案名稱>`
@@ -20,6 +20,13 @@
 # 跨平台工作區健檢（開工與收工必跑）
 python scripts/workspace_doctor.py
 
+# 程式分工檢查（太長的檔、HTML 內嵌程式、循環引用、吞掉錯誤）
+python scripts/check_structure.py
+
+# 文件地圖：新增或搬動 .md 後檢查，再更新 Obsidian 卡片
+python scripts/doc_map.py --check
+python scripts/doc_map.py --cards
+
 # 專案自動化檢核 / 測試（依專案替換）
 # python scripts/check_project.py
 # pytest -q
@@ -32,6 +39,7 @@ python scripts/workspace_doctor.py
 - **機密與個資零外洩**：嚴禁提交 `.env`、API Key、Token、Cookie、私鑰；若為教學互動 App，學生端一律**只收班級＋座號，嚴禁收集真實姓名**。
 - **唯讀資料保護**：若專案含 `Clipping/` 或 `創作庫/` 等原始資料夾，嚴禁修改或覆蓋原檔。
 - **跨平台編碼防呆**：Windows 中文語系（cp936/cp950）下，Python `subprocess.*(text=True)` 必加 `encoding="utf-8", errors="replace"`，`open()`／`read_text()`／`write_text()` 必加 `encoding`，讀 JSON 設定檔用 `utf-8-sig`；Node／其他語言讀寫檔案同樣明確指定 UTF-8。
+- **程式要分工、壞一塊不拖垮全部**：一個檔只管一件事（介面、流程、業務規則、資料存取、設定分開；網頁分成 HTML、CSS、JavaScript），入口檔只負責串接；附加功能壞了要說明原因、其餘照常；金鑰、個資、權限、刪除、推送前的檢查出錯就停下。由 `scripts/check_structure.py` 檢查，上限寫在 `scripts/structure.config.json`，**不得為了過關而放寬上限或新增舊帳**，要改先問使用者。
 - **完成由檢查決定**：未執行 `rubric.md` 所列硬檢核指令並取得 Exit Code `0` 前，嚴禁口頭宣布完成。
 
 ## 4. 完成定義（Definition of Done）

@@ -39,117 +39,105 @@ def _resolve_wikilink(root: Path, target: str) -> bool:
     return any(c.is_file() for c in candidates)
 
 
-def check_kb_vault(root: Path) -> list[str]:
-    """Return human-readable defect list for a Three-Layer KB vault. Empty = PASS."""
+ENV_FILE = re.compile(r"(^|/)\.env($|\.(?!example$).*)", re.IGNORECASE)
+
+
+def _git(vault: Path, *args: str) -> tuple[str, str]:
+    """回傳（git 印出的內容, 沒辦法執行的原因）。"""
+    try:
+        proc = subprocess.run(["git", "-C", str(vault), *args], capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return "", str(exc)
+    return ("" if proc.returncode else proc.stdout.decode("utf-8", errors="replace")), ""
+
+
+def _check_readonly_folders(vault: Path) -> list[str]:
+    """K1: Read-only directories exist & no tracked modifications/deletions in git."""
     defects: list[str] = []
-    vault = root.resolve()
-
-    clipping_dir = vault / "Clipping"
-    creation_dir = vault / "創作庫"
-    kb_dir = vault / "知識庫"
-
-    # K1: Read-only directories exist & no tracked modifications/deletions in git
-    if not clipping_dir.is_dir():
+    if not (vault / "Clipping").is_dir():
         defects.append("K1: 缺少原始素材櫃資料夾 Clipping/。")
-    if not creation_dir.is_dir():
+    if not (vault / "創作庫").is_dir():
         defects.append("K1: 缺少個人創作櫃資料夾 創作庫/。")
-
-    if (vault / ".git").exists():
-        try:
-            proc = subprocess.run(
-                ["git", "-C", str(vault), "status", "--porcelain", "-z", "--", "Clipping", "創作庫"],
-                capture_output=True,
-                timeout=30,
-            )
-            if proc.returncode == 0 and proc.stdout:
-                entries = [e for e in proc.stdout.decode("utf-8", errors="replace").split("\x00") if e]
-                for entry in entries:
-                    xy = entry[:2]
-                    rel_path = entry[3:] if len(entry) > 3 else entry
-                    # Untracked new files ('??') are allowed during incremental fetch; M/D/R are forbidden!
-                    if any(flag in xy for flag in ("M", "D", "R")):
-                        defects.append(
-                            f"K1: 唯讀目錄檔案遭修改或刪除（git status='{xy}'）：{rel_path}"
-                        )
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            defects.append(f"K1: 無法執行 git status 檢查唯讀目錄：{exc}")
-
-    # K2: Index.md & Log.md
-    index_path = kb_dir / "Index.md"
-    log_path = kb_dir / "Log.md"
-    if not kb_dir.is_dir():
-        defects.append("K2: 缺少結構化知識庫資料夾 知識庫/。")
+    if not (vault / ".git").exists():
         return defects
-    if not index_path.is_file() or not index_path.read_text(encoding="utf-8").strip():
-        defects.append("K2: 缺少或空白之 知識庫/Index.md。")
-        return defects
-    if not log_path.is_file() or not log_path.read_text(encoding="utf-8").strip():
-        defects.append("K2: 缺少或空白之 知識庫/Log.md。")
+    out, failed = _git(vault, "status", "--porcelain", "-z", "--", "Clipping", "創作庫")
+    if failed:
+        defects.append(f"K1: 無法執行 git status 檢查唯讀目錄：{failed}")
+    for entry in filter(None, out.split("\x00")):
+        xy = entry[:2]
+        rel_path = entry[3:] if len(entry) > 3 else entry
+        # Untracked new files ('??') are allowed during incremental fetch; M/D/R are forbidden!
+        if any(flag in xy for flag in ("M", "D", "R")):
+            defects.append(f"K1: 唯讀目錄檔案遭修改或刪除（git status='{xy}'）：{rel_path}")
+    return defects
 
-    # K3: All [[...]] links in Index.md must resolve
-    index_text = index_path.read_text(encoding="utf-8")
-    linked_targets: set[str] = set()
-    for match in WIKILINK_RE.finditer(index_text):
+
+def _check_links(vault: Path, kb_dir: Path) -> list[str]:
+    """K3: links in Index.md must resolve. K4: no orphan notes inside 知識庫/."""
+    defects: list[str] = []
+    linked: set[str] = set()
+    for match in WIKILINK_RE.finditer((kb_dir / "Index.md").read_text(encoding="utf-8")):
         raw_target = match.group(1).strip()
-        norm_target = raw_target.replace("\\", "/")
-        if norm_target.endswith(".md"):
-            norm_no_ext = norm_target[:-3]
-        else:
-            norm_no_ext = norm_target
-        linked_targets.add(norm_no_ext)
-
+        linked.add(raw_target.replace("\\", "/").removesuffix(".md"))
         if not _resolve_wikilink(vault, raw_target):
             defects.append(f"K3: 知識庫/Index.md 存在斷鏈：[[{raw_target}]]")
-
-    # K4: No orphan structured notes inside 知識庫/
     for md_file in sorted(kb_dir.rglob("*.md")):
-        if md_file.name in ("Index.md", "Log.md"):
-            continue
-        rel_no_ext = md_file.relative_to(vault).as_posix()[:-3]
-        if rel_no_ext not in linked_targets:
-            defects.append(
-                f"K4: 知識庫筆記未掛載於 Index.md（孤兒檔案）：{md_file.relative_to(vault).as_posix()}"
-            )
-
-    # K5: Secret scan inside 知識庫/ and root markdowns + Git-tracked .env check
-    if (vault / ".git").exists():
-        try:
-            proc_ls = subprocess.run(
-                ["git", "-C", str(vault), "ls-files"],
-                capture_output=True,
-                timeout=30,
-            )
-            if proc_ls.returncode == 0:
-                env_pat = re.compile(r"(^|/)\.env($|\.(?!example$).*)", re.IGNORECASE)
-                for tracked in proc_ls.stdout.decode("utf-8", errors="replace").splitlines():
-                    norm_t = tracked.strip().replace("\\", "/")
-                    if norm_t and env_pat.search(norm_t):
-                        defects.append(f"K5: 敏感環境檔遭 Git 追蹤：{norm_t}")
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            defects.append(f"K5: 無法執行 git ls-files 檢查 .env 追蹤狀態：{exc}")
-
-    scan_files = list(kb_dir.rglob("*.md")) + [
-        p for p in vault.glob("*.md") if p.is_file()
-    ]
-    for fpath in scan_files:
-        try:
-            content = fpath.read_text(encoding="utf-8", errors="ignore")
-        except OSError:
-            continue
-        for label, pat in SECRET_PATTERNS:
-            if pat.search(content):
-                defects.append(
-                    f"K5: 檔案疑含敏感機密（{label}）：{fpath.relative_to(vault).as_posix()}"
-                )
-
+        rel = md_file.relative_to(vault).as_posix()
+        if md_file.name not in ("Index.md", "Log.md") and rel.removesuffix(".md") not in linked:
+            defects.append(f"K4: 知識庫筆記未掛載於 Index.md（孤兒檔案）：{rel}")
     return defects
+
+
+def _check_secrets(vault: Path, kb_dir: Path) -> list[str]:
+    """K5: Secret scan inside 知識庫/ and root markdowns + Git-tracked .env check."""
+    defects: list[str] = []
+    if (vault / ".git").exists():
+        out, failed = _git(vault, "ls-files")
+        if failed:
+            defects.append(f"K5: 無法執行 git ls-files 檢查 .env 追蹤狀態：{failed}")
+        for tracked in out.splitlines():
+            name = tracked.strip().replace("\\", "/")
+            if name and ENV_FILE.search(name):
+                defects.append(f"K5: 敏感環境檔遭 Git 追蹤：{name}")
+    for path in [*kb_dir.rglob("*.md"), *(p for p in vault.glob("*.md") if p.is_file())]:
+        rel = path.relative_to(vault).as_posix()
+        try:
+            content = path.read_text(encoding="utf-8", errors="ignore")
+        except OSError as exc:
+            defects.append(f"K5: 檔案讀不到，沒辦法確認有沒有機密：{rel}（{exc}）")
+            continue
+        for label, pattern in SECRET_PATTERNS:
+            if pattern.search(content):
+                defects.append(f"K5: 檔案疑含敏感機密（{label}）：{rel}")
+    return defects
+
+
+def _is_blank(path: Path) -> bool:
+    return not path.is_file() or not path.read_text(encoding="utf-8").strip()
+
+
+def check_kb_vault(root: Path) -> list[str]:
+    """Return human-readable defect list for a Three-Layer KB vault. Empty = PASS."""
+    vault = root.resolve()
+    kb_dir = vault / "知識庫"
+    defects = _check_readonly_folders(vault)
+    # K2: Index.md & Log.md；沒有索引，後面的就沒得查
+    if not kb_dir.is_dir():
+        return [*defects, "K2: 缺少結構化知識庫資料夾 知識庫/。"]
+    if _is_blank(kb_dir / "Index.md"):
+        return [*defects, "K2: 缺少或空白之 知識庫/Index.md。"]
+    if _is_blank(kb_dir / "Log.md"):
+        defects.append("K2: 缺少或空白之 知識庫/Log.md。")
+    return [*defects, *_check_links(vault, kb_dir), *_check_secrets(vault, kb_dir)]
 
 
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
 
-    parser = argparse.ArgumentParser(description="Read-only deterministic checker for Three-Layer KB vaults")
+    parser = argparse.ArgumentParser(
+        description="Read-only deterministic checker for Three-Layer KB vaults"
+    )
     parser.add_argument("--root", required=True, type=Path, help="Path to KB vault repository root")
     parser.add_argument("--json", action="store_true", help="Output result as JSON")
     args = parser.parse_args()
@@ -158,7 +146,13 @@ def main() -> int:
     passed = len(defects) == 0
 
     if args.json:
-        print(json.dumps({"root": str(args.root), "passed": passed, "defects": defects}, ensure_ascii=False, indent=2))
+        print(
+            json.dumps(
+                {"root": str(args.root), "passed": passed, "defects": defects},
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
     else:
         if passed:
             print(f"[PASS] {args.root} 通過三層知識庫全部硬檢核（0 項缺陷）。")

@@ -7,7 +7,7 @@
 
 ## 一、硬檢核（Deterministic — 由程式指令判定，Exit Code `0` 才算過）
 
-- [ ] **H1（工作區健康與無雲端風險）**：執行 `python scripts/workspace_doctor.py --offline` 回傳 Exit Code `0`（無 `[阻擋]`）。
+- [ ] **H1（工作區健康與無雲端風險）**：執行 `python scripts/workspace_doctor.py --offline --block-only` 回傳 Exit Code `0`（無 `[阻擋]`）。
 - [ ] **H2（核心功能測試通過）**：執行 `<填入測試指令，例如 pytest -q 或 python -m unittest>` 回傳 Exit Code `0`，且 0 項 skipped/failed。
 - [ ] **H3（機密與隱私紅線）**：`git ls-files` 不包含 `.env`、`*.pem`、`*.key`；原始碼零硬編碼 API Key；若為教學 App，表單與資料庫 Schema 零學生真實姓名欄位（僅班級＋座號）。
 - [ ] **H4（業務專屬硬檢核）**：`<填入具體檢核腳本或指令，並用故意放錯測試確認抓得到>`。

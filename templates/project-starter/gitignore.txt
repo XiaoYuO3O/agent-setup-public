@@ -1,0 +1,57 @@
+# 作業系統與編輯器暫存
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+~$*
+
+# 金鑰與憑證：私有的 repo 也不能放
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+credentials.json
+credentials.y*ml
+credentials.ini
+credentials.toml
+credentials.txt
+credentials.csv
+*-firebase-adminsdk-*.json
+*service*account*.json
+
+# 只給這台電腦用的設定
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.loop_state/
+
+# Node.js
+node_modules/
+dist/
+
+# 日誌與暫存
+*.log
+/tmp/
+
+# 大檔不進 Git：模型、資料庫、資料集（非私密的放 Google 雲端硬碟）
+*.safetensors
+*.gguf
+*.pt
+*.pth
+*.onnx
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+/data/
+/models/

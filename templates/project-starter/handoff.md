@@ -9,10 +9,11 @@
 - **Obsidian 跨機駕駛艙（Google Drive）**：`<Obsidian Vault>/01-專案與主題 (Projects)/<專案名稱>-駕駛艙.md`
 - **Google Drive 專案資料夾（非私密大檔／交付物，無則填「無」）**：Windows `g:\我的雲端硬碟\Ai agent\<專案名稱>\` ｜ macOS `~/Library/CloudStorage/GoogleDrive-<email>/My Drive/Ai agent/<專案名稱>/`
 - **GitHub 私有倉庫**：`https://github.com/XiaoYuO3O/<repo_name>`
+- **文件地圖**：[docs/MAP.md](./docs/MAP.md)（找文件先看這裡）
 - **最後更新時間**：`YYYY-MM-DD HH:MM（Win/Mac｜更新摘要）`
 
 ## ✅ 已完成事項（僅列已通過檢核或實測之項目）
-- [x] 初始化本機專案骨架、藍圖、驗收表與 `scripts/workspace_doctor.py`（實測 Exit Code `0`）。
+- [x] 初始化專案骨架：藍圖、驗收表、門禁、文件地圖（`workspace_doctor.py`、`check_structure.py` 實測 Exit Code `0`）。
 
 ## ❌ 失敗／待修項目（Failed — Agent 或程式可修）
 - 無（若有，必寫：錯誤現象、檔案路徑與行號、重現指令、建議修法）。

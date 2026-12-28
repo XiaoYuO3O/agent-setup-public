@@ -25,6 +25,8 @@ UNFINISHED = (
     "sequencer",
 )
 
+FROM_STDIN = ("--pathspec-from-file=-", "--pathspec-file-nul")  # 檔名從標準輸入給
+
 
 def git(root: Path, *args: str, check: bool = True, stdin: str | None = None) -> str:
     """執行一個 git 指令。
@@ -69,7 +71,10 @@ def changed(root: Path) -> list[str]:
     Returns:
         排序過的相對路徑。
     """
-    edited = _names(git(root, "diff", "HEAD", "--name-only", "-z"))
+    first = not git(root, "rev-parse", "--verify", "-q", "HEAD", check=False).strip()
+    # 還沒有任何提交時沒有 HEAD 可以比，放進暫存區的就都是新的
+    since = ("--cached",) if first else ("HEAD",)
+    edited = _names(git(root, "diff", *since, "--name-only", "-z"))
     return sorted({*edited, *_names(git(root, "ls-files", "-z", "-o", "--exclude-standard"))})
 
 
@@ -246,6 +251,17 @@ def position(root: Path) -> tuple[str, int, int]:
     return (branch, *distance(root))
 
 
+def is_clean(root: Path, name: str) -> bool:
+    """這個檔是不是已經提交過，而且之後沒有改過。
+
+    Args:
+        root: 專案資料夾。
+        name: 相對路徑。
+    """
+    tracked = git(root, "ls-files", "--", name).strip()
+    return bool(tracked) and not git(root, "status", "--porcelain", "--", name).strip()
+
+
 def commit(root: Path, names: list[str], message: str) -> tuple[str, int]:
     """只提交指定的檔。
 
@@ -260,9 +276,15 @@ def commit(root: Path, names: list[str], message: str) -> tuple[str, int]:
     Raises:
         StopError: git 指令失敗。
     """
-    git(root, "add", "--", *names)
-    count = len(_names(git(root, "diff", "--cached", "--name-only", "-z")))
-    git(root, "commit", "-q", "-F", "-", stdin=message)
+    listed = "\0".join(names)
+    try:
+        git(root, "add", *FROM_STDIN, stdin=listed)
+        count = len(_names(git(root, "diff", "--cached", "--name-only", "-z")))
+        git(root, "commit", "-q", "-F", "-", stdin=message)
+    except StopError:
+        # 提交前的 Hook 或簽章失敗時，把這批檔退出暫存；不然下次會以為是別人放的
+        git(root, "reset", "-q", *FROM_STDIN, stdin=listed, check=False)
+        raise
     return git(root, "rev-parse", "--short", "HEAD").strip(), count
 
 

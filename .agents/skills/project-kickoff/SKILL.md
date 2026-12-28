@@ -106,9 +106,9 @@ description: >-
 - **位置固定**：Windows `C:\Users\USER\Projects\<英文代號>`、macOS `~/Projects/<英文代號>`；**只建本機 Git，不建 GitHub**（GitHub 等第 ⑨ 步交 `init-project` 再經確認建立）。嚴禁放雲端同步資料夾。
 - **順序**：
   1. 建資料夾 → **第一個 commit 前**先寫 `.gitignore`（至少 `data/`、`models/`、`.env`、`.env.*`）。
-  2. 第 ② 步答「有私密資料」→ 先跑 `python <antigravity-agent-setup>/scripts/init_project_harness.py --target <暫存資料夾> --scale full --harness-only`（macOS 用 `python3`），裝好 6 個基礎門禁，真實資料才可放進 `data/`。
+  2. 第 ② 步答「有私密資料」→ 先跑 `python <antigravity-agent-setup>/scripts/init_project_harness.py --target <暫存資料夾> --scale full --harness-only`（macOS 用 `python3`），裝好基礎門禁，真實資料才可放進 `data/`。
   3. `git init -b main`，落盤 `specs/需求.md`、`rubric.md`（`status: draft`），連同 `experiments/` 做第一個 commit。
-- **產出檔案**：`.gitignore`、`specs/需求.md`、`rubric.md`、`experiments/`；有私密資料時另有 `scripts/workspace_doctor.py`、`.claude/settings.json`、`.claude/hooks/stop_check.py`、`.agents/hooks.json`、`.agents/hooks/pre_tool_guard.py`、`.agents/hooks/stop_check.py`。
+- **產出檔案**：`.gitignore`、`specs/需求.md`、`rubric.md`、`experiments/`；有私密資料時另有 `scripts/workspace_doctor.py`、`.claude/settings.json`、`.claude/hooks/stop_check.py`、`.agents/hooks.json`、`.agents/hooks/pre_tool_guard.py`（連同 `toolguard/`）、`.agents/hooks/stop_check.py`、`scripts/check_structure.py`（連同 `structure/`）。
 - **進下一步的條件**：`git log` 有第一個 commit；`git ls-files` 不含 `data/`、`models/`、`.env`；`python <rdq>/scripts/check_rdq.py --spec specs/需求.md --rubric rubric.md` Exit `0`（rdq 的檢核腳本：`../rdq/scripts/check_rdq.py`）。`lightweight` → 直接到 ⑨。
 
 ### ⑤ 派調研單（#3、#5、#6、#11）— 只有 `full`
@@ -149,7 +149,7 @@ description: >-
 - **誰做**：使用者決定凍結；有外部審核者時由審核者核可；Claude 改狀態、跑檢核、交棒。
 - **外部核可關卡**（② 答「有」才做）：給審核者的摘要每個事實都附出處（檔案行號或文獻編號），核可前不進實作；記錄核可日期、審核者角色（不寫人名）與核可的 commit。
 - **產出檔案**：`specs/需求.md`（`status: confirmed`、凍結日期）、`rubric.md`（凍結聲明）、有外部審核者時 `specs/外部核可.md`。
-- **進下一步的條件**：`python <rdq>/scripts/check_rdq.py --spec specs/需求.md --rubric rubric.md --require-confirmed` Exit `0`；外部核可已記錄（若有）。之後交 `init-project`：在暫存資料夾原地接手，**不覆蓋既有 Git 歷史與 `specs/`**，`full` 專案建 `docs/agent-tasks/`，經使用者確認才建私有 GitHub 並推送。
+- **進下一步的條件**：`python <rdq>/scripts/check_rdq.py --spec specs/需求.md --rubric rubric.md --require-confirmed` Exit `0`；外部核可已記錄（若有）。之後交 `init-project`（跑它的 `scripts/init.py`，先預覽再加 `--go`）：在暫存資料夾原地接手，**不覆蓋既有 Git 歷史與 `specs/`**，`full` 專案建 `docs/agent-tasks/`，經使用者確認才建私有 GitHub 並推送。
 
 ### ⑩ 凍結後變更（#1）
 - **誰做**：實作中的 Agent 發現偏離就記錄；Claude 判斷影響範圍；使用者確認。

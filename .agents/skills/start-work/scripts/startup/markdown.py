@@ -48,7 +48,7 @@ class Section:
     @property
     def active(self) -> list[str]:
         """還有效的條目，不含已經劃掉或打勾的。"""
-        return [entry for entry in self.entries if not is_finished(entry)]
+        return [x for x in self.entries if not is_finished(x) and not HINT.match(x)]
 
     @property
     def empty(self) -> bool:
@@ -62,6 +62,9 @@ class Section:
             other: 另一個段落。
         """
         return self is not other and self.start <= other.start and other.end <= self.end
+
+
+HINT = re.compile(r"無[（(]若有")  # 範本留著的格式說明，不是一件事
 
 
 def is_finished(entry: str) -> bool:
